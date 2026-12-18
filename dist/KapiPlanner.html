@@ -267,6 +267,34 @@ body.kb-dragging, body.kb-dragging * { cursor: grabbing !important; user-select:
 @media (max-width: 1100px) { .main { grid-template-columns: minmax(0, 1fr) 280px; } .tb-menus { display: none; } .fq { width: 120px; } }
 @media (max-width: 800px) { .main { grid-template-columns: 1fr; } .side { display: none; } #msBtn, #critBtn { display: none; } .st-grid { grid-template-columns: 1fr 1fr; } }
 
+/* --- tożsamość i wspólna praca --- */
+.tb-btn.me { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 4px; max-width: 170px; } .tb-btn.me .av { margin: 0; border: 2px solid #fff; width: 24px; height: 24px; }
+.me-n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#collabBtn.live { background: #16a34a; border-color: #bbf7d0; box-shadow: 0 0 0 3px rgba(34, 197, 94, .35); animation: livep 2.4s infinite; } @keyframes livep { 50% { box-shadow: 0 0 0 6px rgba(34, 197, 94, .12); } }
+.peers { display: flex; align-items: center; cursor: pointer; padding-left: 6px; }
+.pe { width: 28px; height: 28px; border-radius: 50%; display: inline-grid; place-items: center; color: #fff; font-size: 11px; font-weight: 800; border: 2px solid #fff; margin-left: -7px; box-shadow: 0 2px 6px rgba(0, 0, 0, .2); }
+.pe.relay { border-style: dashed; } .pe.me { outline: 2px solid rgba(255, 255, 255, .55); }
+.pe-st { color: #bbf7d0; font-size: 12px; margin-left: 4px; } .pe-st.bad { color: #fecaca; }
+.btn.tog.mine.on { background: #fef3c7; border-color: #f59e0b; color: #92400e; } body.dark .btn.tog.mine.on { background: #451a03; color: #fde68a; }
+.peer-mark { position: relative; outline: 2px solid var(--peer) !important; outline-offset: -2px; }
+.peer-mark::after { content: attr(data-peer); position: absolute; right: 4px; top: -1px; transform: translateY(-50%); background: var(--peer); color: #fff; font-size: 9.5px; font-weight: 800; padding: 0 6px; border-radius: 99px; z-index: 3; pointer-events: none; white-space: nowrap; }
+.g-row.peer-mark::after { top: 50%; }
+.cm { display: flex; gap: 7px; margin-bottom: 7px; } .cm .av { margin: 0; border: 0; } .cm-b { flex: 1; min-width: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 4px 10px 10px 10px; padding: 4px 8px; }
+.cm-h { display: flex; align-items: center; gap: 6px; font-size: 12px; } .cm-h small { color: var(--muted); flex: 1; } .cm-h .btn { padding: 0 4px; }
+.cm-t { font-size: 12.5px; white-space: pre-wrap; word-break: break-word; }
+.cm-new { width: 100%; border: 1px solid var(--line2); border-radius: 8px; padding: 6px 8px; background: var(--panel); resize: vertical; } .cm-new:focus { outline: none; border-color: var(--pri); }
+.hint.ed { text-align: right; margin-top: -4px; }
+.me-tag { background: #fef3c7; color: #92400e; font-size: 10.5px; font-weight: 800; padding: 0 6px; border-radius: 99px; }
+.mine .now { color: #2563eb; font-weight: 700; }
+input.err { border-color: var(--err) !important; box-shadow: 0 0 0 3px rgba(220, 38, 38, .15); }
+.co-hero { font-size: 40px; text-align: center; } .co-list { padding-left: 4px; list-style: none; } .co-list li { margin: 6px 0; font-size: 12.5px; }
+.co .row2 { margin: 10px 0; } .co input { padding: 7px 9px; border: 1px solid var(--line2); border-radius: 8px; background: var(--panel); }
+.co-link input { font-family: var(--mono); font-size: 11.5px; }
+.co-peers { display: flex; flex-direction: column; gap: 5px; margin-bottom: 8px; } .co-p { display: flex; align-items: center; gap: 8px; } .co-p .av { margin: 0; border: 0; width: 26px; height: 26px; } .co-p small { color: var(--muted); }
+.st-co { color: #16a34a; font-weight: 700; }
+@media (max-width: 1250px) { .me-n { display: none; } .tb-btn.me { padding: 3px 4px; } }
+.co-link input { flex: 3 !important; } .co-link .btn { flex: 1 !important; }
+
 </style>
 </head>
 <body>
@@ -291,6 +319,9 @@ body.kb-dragging, body.kb-dragging * { cursor: grabbing !important; user-select:
       <button id="redoBtn" class="ib" data-l="Ponów (Ctrl+Y)|Redo (Ctrl+Y)" data-lt="title">↷</button>
     </div>
     <div class="sp"></div>
+    <div id="peers" class="peers" style="display:none" data-l="Osoby w pokoju – kliknij, aby zobaczyć|People in the room – click for details" data-lt="title"></div>
+    <button id="collabBtn" class="tb-btn" data-l="👥 Razem|👥 Together">👥 Razem</button>
+    <button id="meBtn" class="tb-btn me" data-l="Kim jestem (tylko na tym urządzeniu)|Who am I (this device only)" data-lt="title">🙂</button>
     <button id="expBtn" class="tb-btn pri" data-l="📤 Eksportuj|📤 Export">📤 Eksportuj</button>
     <button id="langBtn" class="ib txt" title="PL / EN">PL</button>
     <button id="themeBtn" class="ib" data-l="Jasny / ciemny interfejs|Light / dark interface" data-lt="title">🌓</button>
@@ -308,6 +339,7 @@ body.kb-dragging, body.kb-dragging * { cursor: grabbing !important; user-select:
     <div id="zoomSeg" class="seg"><button data-zoom="day" data-l="Dni|Days">Dni</button><button data-zoom="week" data-l="Tygodnie|Weeks">Tygodnie</button><button data-zoom="month" data-l="Miesiące|Months">Miesiące</button></div>
     <button id="critBtn" class="btn sm tog" data-l="❗ Ścieżka krytyczna|❗ Critical path">❗ Ścieżka krytyczna</button>
     <button id="todayBtn" class="btn sm" data-l="📍 Dziś|📍 Today">📍 Dziś</button>
+    <button id="mineBtn" class="btn sm tog mine" data-l="⭐ Moje|⭐ Mine">⭐ Moje</button>
     <input id="fQ" class="fq" type="search" data-l="🔎 Szukaj zadania…|🔎 Find a task…" data-lt="ph">
     <select id="fWho" class="fwho"></select>
   </div>
@@ -590,10 +622,11 @@ KP.setProgress = (tk, v) => { tk.progress = Math.max(0, Math.min(100, Math.round
 KP.normalize = P => {
   if (!P || P.format !== KP.FORMAT || !Array.isArray(P.tasks)) throw new Error(t('To nie jest plik KapiPlanner.', 'This is not a KapiPlanner file.'));
   const d = KP.newProject(); P = Object.assign(d, P, { view: Object.assign(d.view, P.view || {}) });
-  if (!Array.isArray(P.columns) || !P.columns.length) P.columns = d.columns; if (!Array.isArray(P.people)) P.people = [];
+  if (!Array.isArray(P.columns) || !P.columns.length) P.columns = d.columns; if (!Array.isArray(P.people)) P.people = []; if (!Array.isArray(P.comments)) P.comments = [];
   const ids = new Set(P.tasks.map(x => x.id)); const cols = new Set(P.columns.map(c => c.id)); const ppl = new Set(P.people.map(x => x.id));
   P.tasks = P.tasks.filter(x => x && x.id && isFinite(KP.d2n(x.start))).map(x => Object.assign({ progress: 0, deps: [], who: [], tags: [], check: [], notes: '', prio: 'mid' }, x, { dur: Math.max(x.ms ? 0 : 1, x.dur | 0) }));
   for (const x of P.tasks) { x.deps = (x.deps || []).filter(i => ids.has(i) && i !== x.id); x.who = (x.who || []).filter(i => ppl.has(i)); if (!cols.has(x.col)) x.col = P.columns[0].id; if (x.parent && !ids.has(x.parent)) delete x.parent; }
+  P.comments = P.comments.filter(c => c && c.id && ids.has(c.task));
   return P;
 };
 
@@ -607,7 +640,7 @@ KP.undo = () => { if (!KP.hist.undo.length) return false; KP.hist.redo.push(snap
 KP.redo = () => { if (!KP.hist.redo.length) return false; KP.hist.undo.push(snap()); restore(KP.hist.redo.pop()); return true; };
 let lastKey = '', lastAt = 0;
 KP.change = (fn, o = {}) => { const now = Date.now(); if (!(o.merge && o.merge === lastKey && now - lastAt < 1500)) KP.pushHist(); lastKey = o.merge || ''; lastAt = now; fn(); if (!o.noSchedule) KP.schedule(); KP.dirty(); KP.render(); };
-KP.dirty = () => { KP.app && KP.app.autosave(); };
+KP.dirty = () => { KP.collab && KP.collab.scan(); KP.app && KP.app.autosave(); };
 KP.deep = deep;
 })();
 
@@ -1395,6 +1428,223 @@ IO.print = (o = {}) => {
 
 </script>
 <script>
+/* KapiPlanner · „kim jestem” na tym urządzeniu i wspólna praca na żywo bez serwera z danymi.
+   Tożsamość (imię, kolor) zostaje tylko w tej przeglądarce. Współpraca: dane idą bezpośrednio między przeglądarkami (WebRTC),
+   szyfrowane kluczem z części linku po „#”, której nie dostaje żaden serwer. Do zestawienia połączenia (albo gdy sieć blokuje
+   połączenie bezpośrednie) służą publiczne brokery MQTT – widzą tylko zaszyfrowane wiadomości i niczego nie zapisują. */
+'use strict';
+(function () {
+const { t, esc, $ } = KP;
+const CO = KP.collab = { room: null, peers: new Map(), forceRelay: false, brokers: ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt'], bc: true };
+
+/* ============ tożsamość na tym urządzeniu ============ */
+const rnd = n => { const a = new Uint8Array(n); crypto.getRandomValues(a); return a; };
+const b64u = a => btoa(String.fromCharCode(...a)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const unb64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), c => c.charCodeAt(0));
+KP.me = () => { const p = KP.prefs; if (!p.me || !p.me.id) { p.me = Object.assign({ id: b64u(rnd(6)), name: '', color: KP.COLORS[Math.floor(Math.random() * KP.COLORS.length)] }, p.me || {}); KP.savePrefs(); } return p.me; };
+KP.setMe = (name, color) => { const m = KP.me(); m.name = String(name || '').trim().slice(0, 40); if (color) m.color = color; KP.savePrefs(); CO.presence(); };
+/** osoba z zespołu projektu, która jest „mną” (po imieniu) */
+KP.myPerson = () => { const n = (KP.me().name || '').toLowerCase(); return n ? KP.P.people.find(p => p.name.trim().toLowerCase() === n) || null : null; };
+
+/* ============ śledzenie zmian (podpisy autorów i synchronizacja) ============ */
+// Projekt dzielimy na „encje”: zadania, osoby, kolumny, komentarze, ustawienia i kolejności list. Każda ma wersję [zegar, urządzenie];
+// wygrywa nowsza (LWW). Dzięki temu zmiany różnych zadań u różnych osób łączą się bez konfliktów.
+let ver = new Map(), base = new Map(), clock = 0, fresh = false;
+const META = ['title', 'start', 'workdays', 'holidays'];
+function extract(P) {
+  const m = new Map();
+  for (const x of P.tasks) m.set('t:' + x.id, JSON.stringify(x));
+  for (const x of P.people) m.set('p:' + x.id, JSON.stringify(x));
+  for (const x of P.columns) m.set('c:' + x.id, JSON.stringify(x));
+  for (const x of P.comments || []) m.set('k:' + x.id, JSON.stringify(x));
+  m.set('m', JSON.stringify(Object.fromEntries(META.map(k => [k, P[k]]))));
+  m.set('o:t', JSON.stringify(P.tasks.map(x => x.id))); m.set('o:p', JSON.stringify(P.people.map(x => x.id))); m.set('o:c', JSON.stringify(P.columns.map(x => x.id)));
+  return m;
+}
+function rebuild(P, m) {
+  const get = (pre, ord) => { const L = []; const seen = new Set(); for (const id of JSON.parse(m.get(ord) || '[]')) { const v = m.get(pre + id); if (v && !seen.has(id)) { L.push(JSON.parse(v)); seen.add(id); } } for (const [k, v] of m) if (k.startsWith(pre) && !seen.has(k.slice(pre.length))) L.push(JSON.parse(v)); return L; };
+  P.tasks = get('t:', 'o:t'); P.people = get('p:', 'o:p'); const cols = get('c:', 'o:c'); if (cols.length) P.columns = cols;
+  P.comments = [...m].filter(([k]) => k.startsWith('k:')).map(([, v]) => JSON.parse(v)).sort((a, b) => (a.at < b.at ? -1 : 1));
+  if (m.has('m')) Object.assign(P, JSON.parse(m.get('m')));
+  return P;
+}
+const tick = () => (clock = Math.max(clock + 1, Math.floor(Date.now() / 1000)));
+const cmp = (a, b) => (a[0] - b[0]) || (a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0);
+/** nowy lub wczytany projekt: wszystko jest „bazą” */
+CO.reset = () => { base = extract(KP.P); ver = new Map([...base.keys()].map(k => [k, [0, '']])); fresh = false; };
+/** po każdej lokalnej zmianie: podpis autora, nowe wersje, wysłanie zmian */
+CO.scan = () => {
+  if (CO.busy()) return; flushQueue();
+  let cur = extract(KP.P); const items = []; const me = KP.me();
+  for (const [k, v] of cur) if (base.get(k) !== v) {
+    if (k.startsWith('t:') && me.name) { const tk = KP.task(k.slice(2)); if (tk) { tk.ed = { n: me.name, c: me.color, at: new Date().toISOString() }; cur.set(k, JSON.stringify(tk)); } }
+    const vv = [tick(), me.id]; ver.set(k, vv); items.push([k, cur.get(k), vv]);
+  }
+  for (const k of base.keys()) if (!cur.has(k)) { const vv = [tick(), me.id]; ver.set(k, vv); items.push([k, null, vv]); }
+  base = cur;
+  if (items.length && CO.room) broadcast({ t: 'ops', items });
+};
+/** zmiany od innych */
+function applyItems(items) {
+  const acc = [];
+  for (const [k, v, vv] of items) { clock = Math.max(clock, vv[0]); if (cmp(vv, ver.get(k) || [-1, '']) > 0) { ver.set(k, vv); acc.push([k, v]); } }
+  if (!acc.length && !fresh) return false;
+  const patch = P => { const m = fresh ? new Map() : extract(P); for (const [k, v] of acc) { if (v == null) m.delete(k); else m.set(k, v); } return rebuild(P, m); };
+  const view = KP.P.view; let P = patch(KP.P); P.view = view; try { P = KP.normalize(P); } catch (e) { console.warn(e); } KP.P = P; P.view = view;
+  if (fresh) { fresh = false; KP.clearHist(); KP.views._scrolled = false; }
+  else for (const L of [KP.hist.undo, KP.hist.redo]) for (let i = 0; i < L.length; i++) { try { L[i] = JSON.stringify(patch(JSON.parse(L[i]))); } catch (e) { } }
+  KP.schedule(); base = extract(KP.P); KP.render(); KP.app.autosave(); return true;
+}
+let queue = [];
+CO.busy = () => document.body.classList.contains('g-dragging') || document.body.classList.contains('kb-dragging') || !!document.querySelector('.inl-ed');
+function flushQueue() { if (!queue.length || CO.busy()) return; const q = queue; queue = []; applyItems(q.flat()); }
+setInterval(flushQueue, 400);
+const fullState = () => { const out = []; for (const [k, vv] of ver) out.push([k, base.get(k) ?? null, vv]); return out; };
+
+/* ============ szyfrowanie (AES-GCM, klucz z linku) ============ */
+const enc = new TextEncoder(), dec = new TextDecoder();
+async function seal(obj, key) { const iv = rnd(12); const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, enc.encode(JSON.stringify(obj)))); const out = new Uint8Array(12 + ct.length); out.set(iv); out.set(ct, 12); return out; }
+async function open(bytes) { try { const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytes.slice(0, 12) }, CO.room.key, bytes.slice(12)); return JSON.parse(dec.decode(pt)); } catch (e) { return null; } }
+
+/* ============ minimalny klient MQTT 3.1.1 przez WebSocket (tylko QoS 0, bez zatrzymywania wiadomości) ============ */
+const vlen = n => { const o = []; do { let b = n % 128; n = Math.floor(n / 128); if (n) b |= 128; o.push(b); } while (n); return o; };
+const str = s => { const b = enc.encode(s); return [b.length >> 8, b.length & 255, ...b]; };
+const pkt = (h, body) => { const a = new Uint8Array(1 + vlen(body.length).length + body.length); const l = vlen(body.length); a[0] = h; a.set(l, 1); a.set(body, 1 + l.length); return a; };
+class Mqtt {
+  constructor(url, topic, onMsg, onState) {
+    this.url = url; this.topic = topic; this.onMsg = onMsg; this.onState = onState; this.ok = false; this.buf = new Uint8Array(0); this.closed = false; this.tries = 0; this.connect();
+  }
+  connect() {
+    if (this.closed) return; let ws; try { ws = new WebSocket(this.url, 'mqtt'); } catch (e) { return this.retry(); }
+    ws.binaryType = 'arraybuffer'; this.ws = ws;
+    ws.onopen = () => { const id = 'kp' + b64u(rnd(8)); ws.send(pkt(0x10, Uint8Array.from([...str('MQTT'), 4, 2, 0, 60, ...str(id)]))); };
+    ws.onmessage = e => this.data(new Uint8Array(e.data));
+    ws.onclose = () => { this.ok = false; clearInterval(this.ping); this.onState(); this.retry(); };
+    ws.onerror = () => { };
+  }
+  retry() { if (this.closed) return; clearTimeout(this.rt); this.rt = setTimeout(() => this.connect(), Math.min(30000, 1500 * 2 ** this.tries++)); }
+  data(chunk) {
+    const b = new Uint8Array(this.buf.length + chunk.length); b.set(this.buf); b.set(chunk, this.buf.length); this.buf = b;
+    for (;;) {
+      const B = this.buf; if (B.length < 2) return; let n = 0, mul = 1, i = 1, c; do { if (i >= B.length) return; c = B[i++]; n += (c & 127) * mul; mul *= 128; } while (c & 128);
+      if (B.length < i + n) return; const type = B[0] >> 4, body = B.slice(i, i + n); this.buf = B.slice(i + n);
+      if (type === 2) { if (body[1] === 0) { this.ok = true; this.tries = 0; this.ws.send(pkt(0x82, Uint8Array.from([0, 1, ...str(this.topic), 0]))); this.ping = setInterval(() => { try { this.ws.send(Uint8Array.from([0xc0, 0])); } catch (e) { } }, 30000); this.onState(); } }
+      else if (type === 3) { const tl = (body[0] << 8) | body[1]; let p = 2 + tl; if ((B[0] >> 1) & 3) p += 2; this.onMsg(body.slice(p)); }
+    }
+  }
+  pub(bytes) { if (!this.ok) return false; try { this.ws.send(pkt(0x30, Uint8Array.from([...str(this.topic), ...bytes]))); return true; } catch (e) { return false; } }
+  close() { this.closed = true; clearTimeout(this.rt); clearInterval(this.ping); try { this.ws.send(Uint8Array.from([0xe0, 0])); this.ws.close(); } catch (e) { } }
+}
+CO.Mqtt = Mqtt;
+
+/* ============ kanał zestawiania połączeń (MQTT + karty tej samej przeglądarki) ============ */
+const seen = new Set(); const chunks = new Map(); const MAXC = 12000;
+async function relayOut(env) {
+  const room = CO.room; if (!room) return;
+  // duże wiadomości dzielimy na kawałki
+  const s = JSON.stringify(env); const parts = s.length > MAXC ? Math.ceil(s.length / MAXC) : 1; const L = [];
+  if (parts === 1) L.push(env); else { const id = b64u(rnd(6)); for (let k = 0; k < parts; k++) L.push({ i: b64u(rnd(6)), f: env.f, to: env.to, t: 'ck', id, n: parts, k, d: s.slice(k * MAXC, (k + 1) * MAXC) }); }
+  for (const e of L) { const bytes = await seal(e, room.key); let sent = false; CO.stats.tx++; for (const m of room.mq) sent = m.pub(bytes) || sent; if (room.bc) { try { room.bc.postMessage(bytes); } catch (er) { } } if (!sent && room.mq.length && CO.room === room && room.pending.length < 300) room.pending.push(e); }
+}
+CO.stats = { tx: 0, rx: 0, bad: 0 };
+async function relayIn(bytes) { if (!CO.room) return; CO.stats.rx++; const env = await open(bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes)); if (env) receive(env, 'relay'); else CO.stats.bad++; }
+function receive(env, via) {
+  if (!env || !env.i || seen.has(env.i) || env.f === KP.me().id) return; seen.add(env.i); if (seen.size > 5000) seen.clear();
+  if (env.to && env.to !== KP.me().id) return;
+  if (env.t === 'ck') { let c = chunks.get(env.id); if (!c) { c = []; chunks.set(env.id, c); } c[env.k] = env.d; if (c.filter(x => x != null).length === env.n) { chunks.delete(env.id); try { receive(JSON.parse(c.join('')), via); } catch (e) { } } return; }
+  handle(env, via);
+}
+
+/* ============ uczestnicy i WebRTC ============ */
+const ICE = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }];
+const peerOf = (id, info) => { let p = CO.peers.get(id); if (!p) { p = { id, name: '?', color: '#94a3b8', sel: null, seen: Date.now(), via: 'relay' }; CO.peers.set(id, p); p.isNew = true; } if (info) Object.assign(p, info); p.seen = Date.now(); return p; };
+function handle(env, via) {
+  const me = KP.me(); if (env.t === 'hello' && env.j && CO.peers.has(env.f) && !CO.peers.get(env.f).isNew) { const o = CO.peers.get(env.f); try { o.pc && o.pc.close(); } catch (e) { } CO.peers.delete(env.f); } // ktoś wrócił po odświeżeniu
+  const p = peerOf(env.f);
+  if (env.n !== undefined) Object.assign(p, { name: String(env.n || '?').slice(0, 40), color: /^#[0-9a-f]{3,8}$/i.test(env.c) ? env.c : '#94a3b8', sel: typeof env.s === 'string' ? env.s : null });
+  if (p.isNew) { p.isNew = false; send(p, { t: 'hello', n: me.name, c: me.color, s: KP.views.sel }); send(p, { t: 'ops', items: fullState(), full: 1 }); if (!CO.forceRelay && me.id < p.id) startRtc(p, true); KP.ui.toast('👋 ' + t(`${p.name} dołącza do projektu`, `${p.name} joined the project`)); }
+  if (env.t === 'ops') { const it = env.items || []; if (CO.busy()) queue.push(it); else applyItems(it); if (env.full) CO.synced = true; }
+  if (env.t === 'sdp') rtcSdp(p, env.d); if (env.t === 'ice') { if (p.pc) p.pc.addIceCandidate(env.c).catch(() => { }); }
+  if (env.t === 'bye') { drop(p); }
+  CO.renderPeers();
+}
+function startRtc(p, offerer) {
+  if (p.pc || typeof RTCPeerConnection === 'undefined') return;
+  const pc = p.pc = new RTCPeerConnection({ iceServers: ICE });
+  pc.onicecandidate = e => { if (e.candidate) send(p, { t: 'ice', c: e.candidate.toJSON() }, true); };
+  pc.onconnectionstatechange = () => { if (pc.connectionState === 'failed') { try { pc.close(); } catch (e) { } p.pc = null; p.dc = null; p.via = 'relay'; CO.renderPeers(); } };
+  const setup = dc => { p.dc = dc; dc.onopen = () => { p.via = 'p2p'; CO.renderPeers(); }; dc.onclose = () => { p.via = 'relay'; p.dc = null; CO.renderPeers(); }; dc.onmessage = e => { try { receive(JSON.parse(e.data), 'p2p'); } catch (er) { } }; };
+  if (offerer) { setup(pc.createDataChannel('kp', { ordered: true })); pc.createOffer().then(o => pc.setLocalDescription(o)).then(() => send(p, { t: 'sdp', d: pc.localDescription.toJSON() }, true)).catch(() => { }); }
+  else pc.ondatachannel = e => setup(e.channel);
+}
+async function rtcSdp(p, d) {
+  if (CO.forceRelay) return;
+  if (d.type === 'offer') { if (p.pc) { try { p.pc.close(); } catch (e) { } p.pc = null; } startRtc(p, false); await p.pc.setRemoteDescription(d); const a = await p.pc.createAnswer(); await p.pc.setLocalDescription(a); send(p, { t: 'sdp', d: p.pc.localDescription.toJSON() }, true); }
+  else if (p.pc) await p.pc.setRemoteDescription(d).catch(() => { });
+}
+function drop(p) { try { p.pc && p.pc.close(); } catch (e) { } CO.peers.delete(p.id); KP.ui.toast('🚪 ' + t(`${p.name} wychodzi`, `${p.name} left`)); CO.renderPeers(); }
+const envOf = (o, to) => Object.assign({ i: b64u(rnd(8)), f: KP.me().id }, to ? { to } : {}, o);
+/** do jednej osoby: bezpośrednio, a gdy się nie da – przez przekaźnik */
+function send(p, o, viaRelay) { const env = envOf(o, p.id); if (!viaRelay && p.dc && p.dc.readyState === 'open') { const s = JSON.stringify(env); if (s.length < 60000) { p.dc.send(s); return; } } relayOut(env); }
+/** do wszystkich: bezpośrednio do połączonych, jedną wiadomością przez przekaźnik do reszty */
+function broadcast(o) {
+  if (!CO.room) return; const env = envOf(o); const s = JSON.stringify(env); let relay = !CO.peers.size;
+  for (const p of CO.peers.values()) { if (p.dc && p.dc.readyState === 'open' && s.length < 60000) p.dc.send(s); else relay = true; }
+  if (relay) relayOut(env);
+}
+
+/* ============ pokój: utworzenie, dołączenie, wyjście ============ */
+const linkOf = r => location.href.split('#')[0] + '#kp=' + r.id + '.' + r.k;
+CO.link = () => (CO.room ? linkOf(CO.room) : '');
+async function enter(id, k) {
+  const key = await crypto.subtle.importKey('raw', unb64u(k), 'AES-GCM', false, ['encrypt', 'decrypt']);
+  const h = new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode('kapiplanner:' + id))); const topic = 'kapiplanner/v1/' + [...h.slice(0, 16)].map(x => x.toString(16).padStart(2, '0')).join('');
+  const custom = (KP.prefs.brokers || []).filter(Boolean); if (custom.length) CO.brokers = custom;
+  const room = CO.room = { id, k, key, topic, mq: [], bc: null, pending: [] }; KP.P.room = id; KP.app.autosave();
+  room.mq = CO.brokers.map(u => new Mqtt(u, topic, relayIn, () => { flushPending(); CO.renderPeers(); }));
+  if (CO.bc && typeof BroadcastChannel !== 'undefined') { room.bc = new BroadcastChannel('kp-' + topic); room.bc.onmessage = e => relayIn(new Uint8Array(e.data)); }
+  history.replaceState(null, '', linkOf(room)); CO.presence(true, true);
+  clearInterval(CO.hb); CO.hb = setInterval(() => { CO.presence(true); const now = Date.now(); for (const p of [...CO.peers.values()]) if (now - p.seen > 50000) drop(p); }, 15000);
+  CO.renderPeers();
+}
+function flushPending() { if (!CO.room || !CO.room.pending.length) return; const L = CO.room.pending; CO.room.pending = []; L.forEach(relayOut); }
+/** obecność: imię, kolor i zaznaczone zadanie */
+let presT = 0;
+CO.presence = (now, j) => { if (!CO.room) return; clearTimeout(presT); const go = () => { const me = KP.me(); broadcast(Object.assign({ t: 'hello', n: me.name, c: me.color, s: KP.views.sel }, j ? { j: 1 } : {})); }; if (now) go(); else presT = setTimeout(go, 150); };
+CO.create = async () => { if (!KP.me().name) return false; CO.reset(); await enter(b64u(rnd(9)), b64u(rnd(16))); return true; };
+CO.join = async (hash) => {
+  const m = /kp=([\w-]+)\.([\w-]+)/.exec(hash || location.hash); if (!m) return false; if (CO.room && CO.room.id === m[1]) return true; if (CO.room) CO.leave(true);
+  if (KP.P.room === m[1]) { CO.reset(); CO.synced = false; } // ten sam pokój po odświeżeniu strony – łączymy z resztą
+  else { if (KP.P.tasks.length) KP.app.addRecent(); const P = KP.newProject(); P.title = t('Wspólny projekt…', 'Shared project…'); P.view = KP.P.view; KP.P = KP.normalize(P); KP.clearHist(); KP.views.sel = null; ver = new Map(); base = extract(KP.P); fresh = true; CO.synced = false; KP.render(); }
+  await enter(m[1], m[2]); return true;
+};
+CO.leave = (quiet) => {
+  if (!CO.room) return; broadcast({ t: 'bye' }); const r = CO.room; setTimeout(() => { r.mq.forEach(m => m.close()); r.bc && r.bc.close(); }, 300);
+  for (const p of CO.peers.values()) { try { p.pc && p.pc.close(); } catch (e) { } } CO.peers.clear(); CO.room = null; delete KP.P.room; KP.app.autosave(); clearInterval(CO.hb); fresh = false;
+  history.replaceState(null, '', location.href.split('#')[0]); CO.renderPeers(); if (!quiet) KP.ui.toast('🚪 ' + t('Opuszczono pokój. Projekt został na tym urządzeniu.', 'You left the room. The project stays on this device.'));
+};
+CO.status = () => { if (!CO.room) return 'off'; const brokers = CO.room.mq.filter(m => m.ok).length; return { brokers, peers: CO.peers.size, p2p: [...CO.peers.values()].filter(p => p.via === 'p2p').length }; };
+window.addEventListener('hashchange', () => { if (/kp=/.test(location.hash) && (!CO.room || !location.hash.includes(CO.room.id))) KP.ui.joinFlow(); });
+window.addEventListener('beforeunload', () => { if (CO.room) broadcast({ t: 'bye' }); });
+
+/* ============ widok: uczestnicy w pasku i ich zaznaczenia ============ */
+CO.renderPeers = () => {
+  const box = $('#peers'); if (!box) return; const me = KP.me();
+  if (!CO.room) { box.innerHTML = ''; box.style.display = 'none'; $('#collabBtn') && $('#collabBtn').classList.remove('live'); KP.ui.status && KP.ui.status(); return; }
+  const st = CO.status(); box.style.display = '';
+  box.innerHTML = `<span class="pe me" style="background:${esc(me.color)}" title="${esc(me.name)} (${t('ty', 'you')})">${esc(KP.initials(me.name))}</span>` + [...CO.peers.values()].map(p => `<span class="pe ${p.via}" style="background:${esc(p.color)}" title="${esc(p.name)} · ${p.via === 'p2p' ? t('połączenie bezpośrednie 🔒', 'direct connection 🔒') : t('przez przekaźnik 🔒', 'via relay 🔒')}">${esc(KP.initials(p.name))}</span>`).join('') + `<span class="pe-st${st.brokers || CO.room.bc ? '' : ' bad'}" title="${t('Połączenie z przekaźnikiem', 'Relay connection')}: ${st.brokers}/${CO.room.mq.length}">${st.brokers ? '●' : '○'}</span>`;
+  $('#collabBtn') && $('#collabBtn').classList.add('live'); CO.marks(); KP.ui.status && KP.ui.status();
+};
+/** obwódki zadań zaznaczonych przez innych */
+CO.marks = () => {
+  document.querySelectorAll('.peer-mark').forEach(el => { el.classList.remove('peer-mark'); el.style.removeProperty('--peer'); el.removeAttribute('data-peer'); });
+  if (!CO.room) return;
+  for (const p of CO.peers.values()) { if (!p.sel) continue; document.querySelectorAll(`.g-row[data-id="${p.sel}"], .kb-card[data-id="${p.sel}"], .cal-t[data-id="${p.sel}"]`).forEach(el => { el.classList.add('peer-mark'); el.style.setProperty('--peer', p.color); el.dataset.peer = p.name; }); }
+};
+})();
+
+</script>
+<script>
 /* KapiPlanner · interfejs: pasek, menu, panel zadania i projektu, okna (start, eksport, druk, pomoc), klawiatura */
 'use strict';
 (function () {
@@ -1474,6 +1724,8 @@ UI.renderTop = () => {
   $('#undoBtn').disabled = !KP.hist.undo.length; $('#redoBtn').disabled = !KP.hist.redo.length; document.title = `${KP.P.title} – KapiPlanner`;
   $$('#zoomSeg button').forEach(b => b.classList.toggle('on', b.dataset.zoom === (v.zoom || 'day'))); $('#zoomSeg').style.display = v.tab === 'gantt' ? '' : 'none';
   $('#critBtn').classList.toggle('on', !!v.crit); $('#critBtn').style.display = v.tab === 'gantt' ? '' : 'none';
+  const me = KP.me(); $('#meBtn').innerHTML = me.name ? `<span class="av" style="background:${esc(me.color)}">${esc(KP.initials(me.name))}</span><span class="me-n">${esc(me.name)}</span>` : `🙂 <span class="me-n">${t('Kim jesteś?', 'Who are you?')}</span>`;
+  const mp = KP.myPerson(); $('#mineBtn').classList.toggle('on', !!mp && V().filter.who === mp.id);
   const who = $('#fWho'); who.innerHTML = `<option value="">👥 ${t('wszyscy', 'everyone')}</option>` + KP.P.people.map(p => `<option value="${p.id}"${V().filter.who === p.id ? ' selected' : ''}>${esc(p.name)}</option>`).join(''); if (!KP.person(V().filter.who)) V().filter.who = '';
 };
 UI.undo = () => { if (KP.undo()) { KP.render(); KP.dirty(); } };
@@ -1482,7 +1734,7 @@ UI.setTab = tab => { KP.P.view.tab = tab; KP.render(); KP.app.saveView(); };
 UI.setZoom = z => { KP.P.view.zoom = z; KP.render(); if (V().sel) V().reveal(V().sel); KP.app.saveView(); };
 const MENUS = {
   file: () => [{ icon: '🆕', label: t('Nowy projekt…', 'New project…'), on: () => UI.start() }, { icon: '📂', label: t('Otwórz / importuj…', 'Open / import…'), key: 'Ctrl+O', on: () => KP.app.open() }, { icon: '💾', label: t('Zapisz', 'Save'), key: 'Ctrl+S', on: () => KP.app.save() }, { icon: '📑', label: t('Zapisz jako…', 'Save as…'), key: 'Ctrl+Shift+S', on: () => KP.app.save(true) }, '-',
-    { icon: '📤', label: t('Eksportuj…', 'Export…'), key: 'Ctrl+E', on: () => UI.exportDlg() }, { icon: '🖨️', label: t('Drukuj…', 'Print…'), key: 'Ctrl+P', on: () => UI.printDlg() }],
+    { icon: '👥', label: t('Wspólna praca na żywo…', 'Work together live…'), on: () => UI.collabDlg() }, { icon: '🙂', label: t('Kim jestem…', 'Who am I…'), on: () => UI.meDlg() }, '-', { icon: '📤', label: t('Eksportuj…', 'Export…'), key: 'Ctrl+E', on: () => UI.exportDlg() }, { icon: '🖨️', label: t('Drukuj…', 'Print…'), key: 'Ctrl+P', on: () => UI.printDlg() }],
   edit: () => [{ icon: '↶', label: t('Cofnij', 'Undo'), key: 'Ctrl+Z', on: UI.undo }, { icon: '↷', label: t('Ponów', 'Redo'), key: 'Ctrl+Y', on: UI.redo }, '-', { icon: '＋', label: t('Nowe zadanie', 'New task'), key: 'Enter', on: () => UI.addTask() }, { icon: '◆', label: t('Nowy kamień milowy', 'New milestone'), key: 'M', on: () => UI.addTask({ ms: true }) }, { icon: '📁', label: t('Nowa grupa zadań', 'New task group'), on: addGroup }, '-',
     { icon: '⧉', label: t('Duplikuj zadanie', 'Duplicate task'), key: 'Ctrl+D', on: UI.dupTask, disabled: !sel() }, { icon: '→', label: t('Zrób podzadaniem (wcięcie)', 'Make subtask (indent)'), key: 'Tab', on: UI.indent, disabled: !sel() }, { icon: '←', label: t('Wyciągnij z grupy', 'Move out of group'), key: 'Shift+Tab', on: UI.outdent, disabled: !sel() || !sel().parent }, { icon: '⬆', label: t('Przesuń wyżej', 'Move up'), key: 'Alt+↑', on: () => UI.moveTask(-1), disabled: !sel() }, { icon: '⬇', label: t('Przesuń niżej', 'Move down'), key: 'Alt+↓', on: () => UI.moveTask(1), disabled: !sel() }, '-', { icon: '🗑', label: t('Usuń zadanie', 'Delete task'), key: 'Del', danger: true, on: () => UI.delTask(), disabled: !sel() }],
   view: () => [{ head: t('Widok', 'View') }, { icon: '📊', label: t('Harmonogram Gantta', 'Gantt chart'), key: '1', on: () => UI.setTab('gantt') }, { icon: '🗂', label: 'Kanban', key: '2', on: () => UI.setTab('kanban') }, { icon: '📅', label: t('Kalendarz', 'Calendar'), key: '3', on: () => UI.setTab('cal') }, '-',
@@ -1495,7 +1747,9 @@ const toggleCrit = () => { KP.P.view.crit = !KP.P.view.crit; KP.render(); KP.app
 UI.toToday = () => { if (KP.P.view.tab === 'cal') { const [y, m] = KP.ymd(KP.todayN()); KP.P.view.cal = [y, m]; KP.render(); return; } if (KP.P.view.tab !== 'gantt') return; const sc = $('#gScroll'); const g = KP.gantt.geo(KP.calc()); if (sc) sc.scrollLeft = Math.max(0, g.x(KP.todayN()) - sc.clientWidth / 3); };
 
 /* ---------- panel boczny ---------- */
-UI.afterRender = () => { UI.renderTop(); UI.renderSide(); UI.status(); };
+let lastSel = null;
+UI.afterRender = () => { UI.renderTop(); UI.renderSide(); UI.status(); KP.collab.marks(); if (lastSel !== V().sel) { lastSel = V().sel; KP.collab.presence(); } };
+const when = iso => { if (!iso) return ''; const d = new Date(iso); const now = new Date(); const same = d.toDateString() === now.toDateString(); return d.toLocaleString(KP.lang === 'en' ? 'en-GB' : 'pl-PL', same ? { hour: '2-digit', minute: '2-digit' } : { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); };
 const PRIO = () => [['low', '⬇ ' + t('niski', 'low')], ['mid', t('średni', 'medium')], ['high', '🔥 ' + t('wysoki', 'high')]];
 UI.renderSide = () => {
   const box = $('#insp'); if (!box) return; const act = document.activeElement; const keep = act && box.contains(act) && act.dataset.f ? [act.dataset.f, act.selectionStart, act.selectionEnd] : null; const st = box.scrollTop;
@@ -1531,6 +1785,9 @@ function taskPanel(tk) {
     h += `<div class="ins-sec"><div class="ins-h">☑ ${t('Lista kontrolna', 'Checklist')}${ck.length ? ` · ${done}/${ck.length}` : ''}</div>${ck.length ? `<div class="ck-bar"><i style="width:${Math.round(done / ck.length * 100)}%"></i></div>` : ''}${ck.map((x, i) => `<div class="ck-it"><input type="checkbox" data-ck="${i}"${x.done ? ' checked' : ''}><input class="ck-t${x.done ? ' done' : ''}" data-ckt="${i}" data-f="ck${i}" value="${esc(x.t)}"><button class="btn xs ghost" data-ckdel="${i}">✕</button></div>`).join('')}<input class="ck-new" data-f="cknew" placeholder="＋ ${t('nowy punkt i Enter', 'new item, then Enter')}">${ck.length ? `<label class="chk sm"><input type="checkbox" data-f="cksync"${tk.ckSync ? ' checked' : ''}> ${t('postęp = odhaczone punkty', 'progress = ticked items')}</label>` : ''}</div>`;
   }
   h += `<div class="ins-sec"><label class="fld"><span>📝 ${t('Notatki', 'Notes')}</span><textarea data-f="notes" rows="3" placeholder="${t('Szczegóły, linki, uwagi…', 'Details, links, remarks…')}">${esc(tk.notes || '')}</textarea></label></div>`;
+  const cm = (KP.P.comments || []).filter(c => c.task === tk.id); const meId = KP.me().id;
+  h += `<div class="ins-sec"><div class="ins-h">💬 ${t('Komentarze', 'Comments')}${cm.length ? ' · ' + cm.length : ''}</div>${cm.map(c => `<div class="cm"><span class="av" style="background:${esc(c.c || '#94a3b8')}">${esc(KP.initials(c.who))}</span><div class="cm-b"><div class="cm-h"><b>${esc(c.who)}</b><small>${esc(when(c.at))}</small>${c.by === meId ? `<button class="btn xs ghost" data-cmdel="${c.id}" title="${t('Usuń komentarz', 'Delete comment')}">✕</button>` : ''}</div><div class="cm-t">${esc(c.text)}</div></div></div>`).join('')}<textarea class="cm-new" data-f="cmnew" rows="2" placeholder="${KP.me().name ? t('Napisz komentarz… (Enter – wyślij)', 'Write a comment… (Enter to send)') : t('Najpierw powiedz, kim jesteś (🙂 u góry)', 'First tell us who you are (🙂 at the top)')}"></textarea></div>`;
+  if (tk.ed && tk.ed.n) h += `<p class="hint ed">✎ ${t('Ostatnio zmienił(a)', 'Last changed by')} <b style="color:${esc(tk.ed.c || 'inherit')}">${esc(tk.ed.n)}</b> · ${esc(when(tk.ed.at))}</p>`;
   h += `<div class="ins-sec btns"><button class="btn sm" data-act="dup"${grp ? ' disabled' : ''}>⧉ ${t('Duplikuj', 'Duplicate')}</button><button class="btn sm" data-act="indent" title="Tab">→ ${t('Podzadanie', 'Subtask')}</button>${tk.parent ? `<button class="btn sm" data-act="outdent" title="Shift+Tab">← ${t('Z grupy', 'Out of group')}</button>` : ''}<button class="btn sm" data-act="sub">＋ ${t('Dodaj podzadanie', 'Add subtask')}</button><button class="btn sm danger" data-act="del">🗑 ${t('Usuń', 'Delete')}</button></div>`;
   return h;
 }
@@ -1545,7 +1802,10 @@ function projectPanel() {
   let h = `<div class="ins-title"><span class="tk-dot" style="background:#ea580c">🦫</span><b>${t('Projekt', 'Project')}</b></div>`;
   h += `<div class="ins-sec"><div class="ring-row"><svg viewBox="0 0 64 64" width="72" height="72"><circle cx="32" cy="32" r="26" fill="none" stroke="var(--line)" stroke-width="8"/><circle cx="32" cy="32" r="26" fill="none" stroke="#ea580c" stroke-width="8" stroke-linecap="round" stroke-dasharray="${(s.pct / 100 * 163.4).toFixed(1)} 200" transform="rotate(-90 32 32)"/><text x="32" y="37" text-anchor="middle" font-size="15" font-weight="800" fill="currentColor">${s.pct}%</text></svg><div class="kpi"><div><b>${s.done}</b>/${s.n} ${t('gotowe', 'done')}</div><div>${KP.fmtD(s.s, true)} → ${KP.fmtD(s.e, true)}</div><div>${s.days} ${t('dni roboczych', 'workdays')}</div>${s.late ? `<div class="late">⏰ ${s.late} ${t('po terminie', 'overdue')}</div>` : `<div class="ok">✔ ${t('nic nie jest spóźnione', 'nothing is overdue')}</div>`}</div></div>
 ${next.length ? `<div class="ins-h">⏭ ${t('Najbliższe terminy', 'Next deadlines')}</div>${next.map(x => `<button class="next-it" data-goto="${x.id}"><span class="dot" style="background:${KP.colorOf(x)}"></span><span>${esc(x.name)}</span><small>${KP.fmtShort(C.get(x.id).e)}</small></button>`).join('')}` : ''}</div>`;
-  h += `<div class="ins-sec"><div class="ins-h">👥 ${t('Zespół', 'Team')}</div>${P.people.map(p => { const n = leaves.filter(x => (x.who || []).includes(p.id)); const d = n.filter(x => C.get(x.id).progress >= 100).length; return `<div class="pp-it"><button class="av big" style="background:${p.color}" data-pcolor="${p.id}" title="${t('Zmień kolor', 'Change colour')}">${esc(KP.initials(p.name))}</button><input data-pname="${p.id}" value="${esc(p.name)}"><small title="${t('zadania: gotowe / wszystkie', 'tasks: done / all')}">${d}/${n.length}</small><button class="btn xs ghost" data-pdel="${p.id}" title="${t('Usuń osobę', 'Remove person')}">✕</button></div>`; }).join('') || `<p class="hint">${t('Dodaj osoby, aby przypisywać im zadania i filtrować widok.', 'Add people to assign tasks and filter the view.')}</p>`}<button class="btn sm" data-act="addperson">＋ ${t('Dodaj osobę', 'Add person')}</button></div>`;
+  const mp = KP.myPerson();
+  if (mp) { const mine = leaves.filter(x => (x.who || []).includes(mp.id) && C.get(x.id).progress < 100 && C.get(x.id).s <= today + 7).sort((a, b) => C.get(a.id).e - C.get(b.id).e);
+    h += `<div class="ins-sec mine"><div class="ins-h">📌 ${t('Moje zadania', 'My tasks')} · ${esc(mp.name)}</div>${mine.map(x => { const c = C.get(x.id); const st = c.e < today ? `<small class="late">⏰ ${KP.fmtShort(c.e)}</small>` : c.s <= today ? `<small class="now">${t('teraz', 'now')} · ${t('do', 'till')} ${KP.fmtShort(c.e)}</small>` : `<small>${t('od', 'from')} ${KP.fmtShort(c.s)}</small>`; return `<button class="next-it" data-goto="${x.id}"><span class="dot" style="background:${KP.colorOf(x)}"></span><span>${esc(x.name)}</span>${st}</button>`; }).join('') || `<p class="hint">🎉 ${t('Na najbliższy tydzień nie masz nic do zrobienia.', 'Nothing for you in the coming week.')}</p>`}</div>`; }
+  h += `<div class="ins-sec"><div class="ins-h">👥 ${t('Zespół', 'Team')}</div>${P.people.map(p => { const n = leaves.filter(x => (x.who || []).includes(p.id)); const d = n.filter(x => C.get(x.id).progress >= 100).length; return `<div class="pp-it"><button class="av big" style="background:${p.color}" data-pcolor="${p.id}" title="${t('Zmień kolor', 'Change colour')}">${esc(KP.initials(p.name))}</button><input data-pname="${p.id}" value="${esc(p.name)}"><small title="${t('zadania: gotowe / wszystkie', 'tasks: done / all')}">${d}/${n.length}</small>${mp === p ? `<span class="me-tag" title="${t('To ty (na tym urządzeniu)', 'That’s you (on this device)')}">${t('ty', 'you')}</span>` : ''}<button class="btn xs ghost" data-pdel="${p.id}" title="${t('Usuń osobę', 'Remove person')}">✕</button></div>`; }).join('') || `<p class="hint">${t('Dodaj osoby, aby przypisywać im zadania i filtrować widok.', 'Add people to assign tasks and filter the view.')}</p>`}<button class="btn sm" data-act="addperson">＋ ${t('Dodaj osobę', 'Add person')}</button></div>`;
   h += `<div class="ins-sec"><div class="ins-h">📅 ${t('Kalendarz pracy', 'Work calendar')}</div><label class="fld"><span>${t('Początek projektu', 'Project start')}</span><input type="date" data-pf="start" value="${esc(P.start)}"></label><div class="fld"><span>${t('Dni robocze', 'Working days')}</span><div class="seg">${DOWS.map((d, i) => `<button class="${(P.workdays || []).includes(i) ? 'on' : ''}" data-wd="${i}">${d}</button>`).join('')}</div></div><div class="fld"><span>${t('Dni wolne', 'Days off')} (${(P.holidays || []).length})</span><div class="hol-list">${(P.holidays || []).slice().sort((a, b) => (a.d < b.d ? -1 : 1)).filter(x => KP.d2n(x.d) >= s.s - 7 && KP.d2n(x.d) <= s.e + 60).map(x => `<span class="hol">${KP.fmtShort(KP.d2n(x.d))} · ${esc(x.n)}<button data-hdel="${x.d}">✕</button></span>`).join('') || `<small class="hint">${t('brak w czasie projektu', 'none during the project')}</small>`}</div><div class="row2"><input type="date" data-pf="hnew"><button class="btn sm" data-act="addhol">＋ ${t('Dodaj wolne', 'Add day off')}</button></div><div class="row2"><button class="btn xs" data-act="plhol">🇵🇱 ${t('Święta w Polsce', 'Polish holidays')}</button><button class="btn xs" data-act="clrhol">✕ ${t('Wyczyść', 'Clear')}</button></div></div></div>`;
   h += `<div class="ins-sec tips"><div class="ins-h">💡 ${t('Wskazówki', 'Tips')}</div><ul><li>${t('<b>Enter</b> – nowe zadanie, <b>Tab</b> – zrób z niego podzadanie.', '<b>Enter</b> – new task, <b>Tab</b> – make it a subtask.')}</li><li>${t('Na wykresie przeciągaj paski: środek przesuwa, prawy brzeg zmienia długość, dolny suwak – postęp.', 'Drag bars: middle moves, right edge resizes, bottom slider sets progress.')}</li><li>${t('Kółko na końcu paska przeciągnij na inne zadanie, aby je powiązać.', 'Drag the dot at the bar end onto another task to link them.')}</li><li>${t('W Kanbanie przenoś karty między kolumnami – postęp zmieni się sam.', 'In Kanban move cards between columns – progress updates itself.')}</li></ul></div>`;
   return h;
@@ -1578,6 +1838,7 @@ function sideEvents() {
     const i = ev.target; ev.stopPropagation();
     if (i.dataset.f === 'cknew' && ev.key === 'Enter' && i.value.trim()) { const v = i.value.trim(); upd(tk => { tk.check = (tk.check || []).concat({ t: v, done: false }); syncCk(tk); }, { noSchedule: true }); setTimeout(() => { const n = $('#insp [data-f="cknew"]'); n && n.focus(); }, 0); }
     if (i.dataset.f === 'name' && ev.key === 'Enter') { i.blur(); $('#main').focus(); }
+    if (i.dataset.f === 'cmnew' && ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); const v = i.value.trim(); if (!v) return; const me = KP.me(); if (!me.name) { UI.meDlg(); return; } const tk = sel(); if (!tk) return; KP.change(() => { KP.P.comments.push({ id: KP.uid('k'), task: tk.id, who: me.name, c: me.color, by: me.id, at: new Date().toISOString(), text: v.slice(0, 2000) }); }, { noSchedule: true }); setTimeout(() => { const n = $('#insp [data-f="cmnew"]'); n && n.focus(); }, 0); }
     if (ev.key === 'Escape') { i.blur(); $('#main').focus(); }
   });
   box.addEventListener('click', ev => {
@@ -1589,6 +1850,7 @@ function sideEvents() {
     if (d.deldep) return upd(x => { x.deps = x.deps.filter(y => y !== d.deldep); });
     if (d.ckdel) return upd(x => { x.check.splice(+d.ckdel, 1); syncCk(x); }, { noSchedule: true });
     if (d.goto) return V().select(d.goto);
+    if (d.cmdel) return KP.change(() => { KP.P.comments = KP.P.comments.filter(c => c.id !== d.cmdel); }, { noSchedule: true });
     if (d.pcolor) { const p = KP.person(d.pcolor); return KP.change(() => { p.color = KP.COLORS[(KP.COLORS.indexOf(p.color) + 1) % KP.COLORS.length]; }, { noSchedule: true }); }
     if (d.pdel) { const p = KP.person(d.pdel); return UI.confirm(t('Usunąć osobę?', 'Remove person?'), t(`<b>${esc(p.name)}</b> zniknie z przypisanych zadań.`, `<b>${esc(p.name)}</b> will be removed from assigned tasks.`), () => KP.change(() => { KP.P.people = KP.P.people.filter(x => x !== p); KP.P.tasks.forEach(x => { x.who = (x.who || []).filter(y => y !== p.id); }); }, { noSchedule: true }), t('Usuń', 'Remove')); }
     if (d.wd) return KP.change(() => { const w = new Set(KP.P.workdays); const k = +d.wd; if (w.has(k)) { if (w.size > 1) w.delete(k); } else w.add(k); KP.P.workdays = [...w].sort(); });
@@ -1610,7 +1872,7 @@ UI.syncCk = syncCk;
 /* ---------- pasek stanu ---------- */
 UI.status = () => {
   const s = KP.stats(); const tk = sel();
-  $('#stLeft').innerHTML = `<span>📋 ${t('zadania', 'tasks')}: ${s.n}</span><span>✔ ${s.done}</span><span>📈 ${s.pct}%</span>${s.late ? `<span class="st-late">⏰ ${s.late} ${t('po terminie', 'overdue')}</span>` : ''}<span>📅 ${KP.fmtD(s.s)} – ${KP.fmtD(s.e)}</span>${tk ? `<span>▸ ${esc(tk.name)}</span>` : ''}<span class="st-save">${esc(KP.app.savedLabel())}</span>`;
+  $('#stLeft').innerHTML = `<span>📋 ${t('zadania', 'tasks')}: ${s.n}</span><span>✔ ${s.done}</span><span>📈 ${s.pct}%</span>${s.late ? `<span class="st-late">⏰ ${s.late} ${t('po terminie', 'overdue')}</span>` : ''}<span>📅 ${KP.fmtD(s.s)} – ${KP.fmtD(s.e)}</span>${tk ? `<span>▸ ${esc(tk.name)}</span>` : ''}${KP.collab.room ? `<span class="st-co">👥 ${t('na żywo', 'live')}: ${KP.collab.peers.size + 1} ${t('os.', 'ppl')}</span>` : ''}<span class="st-save">${esc(KP.app.savedLabel())}</span>`;
 };
 
 /* ---------- eksport ---------- */
@@ -1687,6 +1949,54 @@ UI.help = () => {
 };
 UI.about = () => UI.modal(`<div class="mh">ℹ️ ${t('O programie', 'About')}<button class="btn xs ghost" data-close>✕</button></div><div class="mb about"><div class="st-logo">${KP.LOGO(72)}</div><h2>KapiPlanner 1.0</h2><p>${t('Harmonogram Gantta połączony z tablicą Kanban – do planowania projektów szkolnych, wycieczek, nauki i pracy zespołowej. Działa w przeglądarce, bez instalacji i bez internetu.', 'A Gantt chart linked with a Kanban board – for school projects, trips, study plans and teamwork. Runs in the browser, no install, works offline.')}</p><p>${t('Licencja', 'Licence')}: MIT · © 2026 <a href="https://cappysoft.pl" target="_blank" rel="noopener">CappySoft.pl</a></p></div>`, 'small');
 
+/* ---------- kim jestem ---------- */
+UI.meDlg = (cb, sticky) => {
+  const me = KP.me(); let color = me.color; const ppl = KP.P.people;
+  const m = UI.modal(`<div class="mh">🙂 ${t('Kim jesteś?', 'Who are you?')}${sticky ? '' : '<button class="btn xs ghost" data-close>✕</button>'}</div><div class="mb">
+<p class="hint">${t('Imię i kolor zapisują się <b>tylko w tej przeglądarce</b>, nie ma kont ani haseł. Dzięki temu widzisz swoje zadania, a przy zmianach i komentarzach widać, kto je zrobił.', 'Your name and colour are saved <b>only in this browser</b>, with no accounts or passwords. You can then see your own tasks, and changes and comments show who made them.')}</p>
+${ppl.length ? `<div class="fld"><span>${t('Wybierz siebie z zespołu', 'Pick yourself from the team')}</span><div class="chips">${ppl.map(p => `<button class="chip${p.name === me.name ? ' on' : ''}" data-pick="${p.id}" style="--pc:${p.color}"><span class="av" style="background:${p.color}">${esc(KP.initials(p.name))}</span>${esc(p.name)}</button>`).join('')}</div></div>` : ''}
+<label class="fld"><span>${t('…albo wpisz imię', '…or type your name')}</span><input class="big" data-me="name" value="${esc(me.name)}" maxlength="40" placeholder="${t('np. Ola', 'e.g. Ola')}"></label>
+<div class="fld"><span>${t('Kolor', 'Colour')}</span><div class="swatches">${KP.COLORS.map(c => `<button class="sw${c === color ? ' on' : ''}" data-mc="${c}" style="background:${c}"></button>`).join('')}</div></div>
+<label class="chk"><input type="checkbox" data-me="team" checked> ${t('dodaj mnie do zespołu tego projektu, jeśli mnie w nim nie ma', 'add me to this project’s team if I’m not in it')}</label></div>
+<div class="mf">${sticky ? '' : `<button class="btn" data-close>${t('Anuluj', 'Cancel')}</button>`}<button class="btn pri" data-ok>OK</button></div>`, 'small' + (sticky ? ' sticky' : ''));
+  const inp = m.querySelector('[data-me="name"]'); setTimeout(() => inp.focus(), 30);
+  m.addEventListener('click', ev => { const c = ev.target.closest('[data-mc]'); if (c) { color = c.dataset.mc; m.querySelectorAll('[data-mc]').forEach(b => b.classList.toggle('on', b === c)); return; } const pk = ev.target.closest('[data-pick]'); if (pk) { const p = KP.person(pk.dataset.pick); inp.value = p.name; color = p.color; m.querySelectorAll('[data-mc]').forEach(b => b.classList.toggle('on', b.dataset.mc === color)); m.querySelectorAll('[data-pick]').forEach(b => b.classList.toggle('on', b === pk)); } });
+  const ok = () => { const v = inp.value.trim(); if (!v) { inp.focus(); inp.classList.add('err'); return; } const team = m.querySelector('[data-me="team"]').checked; UI.closeModal(); KP.setMe(v, color); if (team && !KP.myPerson() && !(KP.collab.room && !KP.collab.synced)) KP.change(() => { KP.P.people.push({ id: KP.uid('p'), name: v, color }); }, { noSchedule: true }); else KP.render(); UI.toast('🙂 ' + t('Cześć', 'Hi') + ', ' + v + '!'); cb && cb(); };
+  m.querySelector('[data-ok]').onclick = ok; inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') ok(); });
+};
+UI.toggleMine = () => { const mp = KP.myPerson(); if (!mp) { if (!KP.me().name) return UI.meDlg(() => UI.toggleMine()); UI.toast('ℹ️ ' + t('Nie ma Cię w zespole tego projektu – dodaj się w oknie 🙂.', 'You’re not in this project’s team – add yourself in the 🙂 window.')); return UI.meDlg(); } V().filter.who = V().filter.who === mp.id ? '' : mp.id; KP.render(); };
+
+/* ---------- wspólna praca ---------- */
+UI.collabDlg = () => {
+  const CO = KP.collab; if (!KP.me().name) return UI.meDlg(() => UI.collabDlg());
+  const draw = m => {
+    const st = CO.status();
+    m.querySelector('.mb').innerHTML = !CO.room ? `<div class="co-hero">👥</div><p>${t('Pracujcie nad tym projektem razem i na żywo. Każda zmiana od razu pojawia się u wszystkich – na wykresie, w Kanbanie i w kalendarzu.', 'Work on this project together, live. Every change appears for everyone at once – on the chart, in Kanban and in the calendar.')}</p>
+<ul class="co-list"><li>🔒 ${t('<b>Nic nie jest przechowywane na serwerze.</b> Dane idą bezpośrednio między waszymi przeglądarkami, zaszyfrowane kluczem z linku.', '<b>Nothing is stored on a server.</b> Data goes straight between your browsers, encrypted with a key from the link.')}</li><li>📡 ${t('Do zestawienia połączenia (albo gdy szkolna sieć blokuje połączenie bezpośrednie) służy publiczny przekaźnik. Widzi tylko zaszyfrowane wiadomości i ich nie zapisuje.', 'A public relay is used to set up the connection (or when a school network blocks direct connections). It sees only encrypted messages and does not save them.')}</li><li>💾 ${t('Projekt zostaje na urządzeniach uczestników. Zapisz go też do pliku 💾.', 'The project stays on the participants’ devices. Save it to a file 💾 as well.')}</li></ul>
+<div class="row2"><button class="btn pri" data-co="create">🔗 ${t('Utwórz pokój dla tego projektu', 'Create a room for this project')}</button></div>
+<div class="fld"><span>${t('…albo dołącz: wklej link od kolegi', '…or join: paste a link from a friend')}</span><div class="row2"><input data-co="link" placeholder="https://…#kp=…"><button class="btn" data-co="join">${t('Dołącz', 'Join')}</button></div></div>
+<p class="hint">${t('Dołączenie zastąpi otwarty projekt wspólnym. Obecny trafi na listę ostatnich projektów.', 'Joining replaces the open project with the shared one. The current one goes to recent projects.')}</p>`
+      : `<p>${t('Wyślij ten link osobom, z którymi pracujesz (np. w Teams lub e-dzienniku). <b>Kto ma link, może edytować projekt.</b>', 'Send this link to the people you work with (e.g. in Teams or a class chat). <b>Anyone with the link can edit the project.</b>')}</p>
+<div class="row2 co-link"><input readonly value="${esc(CO.link())}"><button class="btn pri" data-co="copy">📋 ${t('Kopiuj', 'Copy')}</button></div>
+<div class="ins-h">${t('W pokoju', 'In the room')}</div><div class="co-peers"><div class="co-p"><span class="av" style="background:${esc(KP.me().color)}">${esc(KP.initials(KP.me().name))}</span><b>${esc(KP.me().name)}</b><small>${t('ty', 'you')}</small></div>${[...CO.peers.values()].map(p => `<div class="co-p"><span class="av" style="background:${esc(p.color)}">${esc(KP.initials(p.name))}</span><b>${esc(p.name)}</b><small>${p.via === 'p2p' ? '🔒 ' + t('bezpośrednio', 'direct') : '🔒 ' + t('przez przekaźnik', 'via relay')}</small></div>`).join('') || `<p class="hint">${t('Czekam, aż ktoś dołączy…', 'Waiting for someone to join…')}</p>`}</div>
+<p class="hint">📡 ${t('Przekaźniki', 'Relays')}: ${st.brokers}/${CO.room.mq.length} ${st.brokers ? '✔' : t('– łączenie… (wspólna praca w kartach tej przeglądarki działa i bez nich)', '– connecting… (tabs in this browser work without them)')}</p>
+<div class="row2"><button class="btn danger" data-co="leave">🚪 ${t('Opuść pokój', 'Leave the room')}</button></div>`;
+  };
+  const m = UI.modal(`<div class="mh">👥 ${t('Wspólna praca', 'Work together')}<button class="btn xs ghost" data-close>✕</button></div><div class="mb co"></div>`, '');
+  draw(m); const iv = setInterval(() => { if (!document.body.contains(m)) return clearInterval(iv); if (!m.querySelector('[data-co="link"]:focus')) draw(m); }, 1500);
+  m.addEventListener('click', async ev => {
+    const b = ev.target.closest('[data-co]'); if (!b || b.tagName === 'INPUT') return; const k = b.dataset.co;
+    if (k === 'create') { await CO.create(); draw(m); UI.copy(CO.link()); }
+    if (k === 'copy') UI.copy(CO.link());
+    if (k === 'leave') { CO.leave(); draw(m); }
+    if (k === 'join') { const v = m.querySelector('[data-co="link"]').value; if (!/kp=/.test(v)) { UI.toast('⛔ ' + t('To nie jest link do pokoju KapiPlanner.', 'This is not a KapiPlanner room link.'), 'err'); return; } UI.closeModal(); UI.joinFlow(v.slice(v.indexOf('#'))); }
+  });
+};
+UI.joinFlow = (hash) => {
+  const go = async () => { await KP.collab.join(hash); UI.toast('🔗 ' + t('Łączę ze wspólnym projektem…', 'Connecting to the shared project…')); setTimeout(() => { if (KP.collab.room && !KP.collab.peers.size) UI.toast('⏳ ' + t('Nikogo jeszcze nie ma w pokoju – projekt pojawi się, gdy ktoś z linkiem będzie online.', 'Nobody is in the room yet – the project appears when someone with the link is online.')); }, 9000); };
+  UI.closeModal(); if (!KP.me().name) UI.meDlg(go, true); else go();
+};
+
 /* ---------- klawiatura ---------- */
 function keys(ev) {
   if ($('.modal-wrap') || document.querySelector('.inl-ed')) return; const tag = (ev.target.tagName || '').toLowerCase(); const typing = /input|textarea|select/.test(tag) || ev.target.isContentEditable;
@@ -1725,6 +2035,7 @@ UI.init = () => {
   $$('.vt').forEach(b => { b.onclick = () => UI.setTab(b.dataset.tab); }); $$('#zoomSeg button').forEach(b => { b.onclick = () => UI.setZoom(b.dataset.zoom); }); $('#critBtn').onclick = toggleCrit; $('#todayBtn').onclick = UI.toToday;
   $('#fQ').addEventListener('input', e => { V().filter.q = e.target.value; KP.render(); }); $('#fQ').addEventListener('keydown', e => { if (e.key === 'Escape') { e.target.value = ''; V().filter.q = ''; KP.render(); e.target.blur(); } e.stopPropagation(); });
   $('#fWho').addEventListener('change', e => { V().filter.who = e.target.value; KP.render(); });
+  $('#meBtn').onclick = () => UI.meDlg(); $('#collabBtn').onclick = () => UI.collabDlg(); $('#mineBtn').onclick = UI.toggleMine; $('#peers').onclick = () => UI.collabDlg();
   $('#title').addEventListener('change', e => KP.change(() => { KP.P.title = e.target.value.trim() || 'KapiPlanner'; }, { noSchedule: true })); $('#title').addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); e.stopPropagation(); });
   $$('.tb-menu').forEach(b => b.addEventListener('click', () => { const open = b.classList.contains('open'); UI.closeMenus(); if (open) return; const r = b.getBoundingClientRect(); UI.menuAt(r.left, r.bottom + 4, MENUS[b.dataset.menu]()); b.classList.add('open'); }));
   $('#main').addEventListener('contextmenu', ev => { const h = ev.target.closest('[data-id], [data-bar]'); const id = h && (h.dataset.id || h.dataset.bar); if (!id) return; ev.preventDefault(); if (V().sel !== id) V().select(id, true); MENUS.edit && UI.menuAt(ev.clientX, ev.clientY, MENUS.edit().slice(3)); });
@@ -1749,13 +2060,14 @@ APP.setLang = l => { KP.lang = l; KP.prefs.lang = l; KP.savePrefs(); document.do
 APP.theme = () => { const d = !document.body.classList.contains('dark'); document.body.classList.toggle('dark', d); KP.prefs.dark = d; KP.savePrefs(); };
 
 APP.newProject = (tpl, device) => {
+  if (KP.collab.room) KP.collab.leave();
   let P; if (tpl) P = tpl.make(); else { P = KP.newProject(); KP.P = P; P.people = [{ id: 'p1', name: t('Ja', 'Me'), color: '#ea580c' }]; P.tasks.push(KP.newTask(t('Pierwsze zadanie', 'First task'), KP.d2n(P.start), 3, { who: ['p1'] })); }
   KP.P = KP.normalize(P); APP.handle = null; KP.clearHist(); KP.views.sel = null; KP.views.selDep = null; KP.views._scrolled = false; KP.views.filter = { q: '', who: '' }; $('#fQ').value = '';
-  KP.render(); APP.autosave(); if (!tpl) setTimeout(() => KP.views.select(KP.P.tasks[0].id), 30);
+  KP.collab.reset(); KP.render(); APP.autosave(); if (!tpl) setTimeout(() => KP.views.select(KP.P.tasks[0].id), 30);
 };
 APP.loadProject = (obj, name) => {
   try { obj = KP.normalize(obj); } catch (e) { KP.ui.toast('⛔ ' + e.message, 'err'); return; }
-  KP.P = obj; KP.schedule(); KP.clearHist(); APP.handle = APP.handle || null; KP.views.sel = null; KP.views.selDep = null; KP.views._scrolled = false; KP.views.filter = { q: '', who: '' }; $('#fQ').value = ''; KP.render();
+  if (KP.collab.room) KP.collab.leave(); KP.P = obj; KP.schedule(); KP.collab.reset(); KP.clearHist(); APP.handle = APP.handle || null; KP.views.sel = null; KP.views.selDep = null; KP.views._scrolled = false; KP.views.filter = { q: '', who: '' }; $('#fQ').value = ''; KP.render();
   APP.autosave(); APP.addRecent(); if (name) KP.ui.toast('📂 ' + t('Otwarto', 'Opened') + ': ' + name);
 };
 const serialize = () => JSON.stringify(Object.assign({}, KP.P, { format: KP.FORMAT, version: KP.VERSION, app: 'KapiPlanner 1.0 – CappySoft.pl', modified: new Date().toISOString() }));
@@ -1786,8 +2098,9 @@ APP.init = () => {
   const tp = Q.get('template') && KP.template(Q.get('template')); if (tp) P = KP.normalize(tp.make());
   if (!P) P = KP.normalize(KP.TEMPLATES[0].make());
   KP.P = P; KP.schedule(); if (Q.get('view')) P.view.tab = Q.get('view');
-  KP.ui.init(); KP.render();
-  if (!Q.get('nostart') && !tp && !KP.prefs.seen) KP.ui.start(true);
+  KP.collab.reset(); KP.ui.init(); KP.render();
+  if (/kp=/.test(location.hash)) KP.ui.joinFlow();
+  else if (!Q.get('nostart') && !tp && !KP.prefs.seen) KP.ui.start(true);
   KP.prefs.seen = true; KP.savePrefs();
   window.addEventListener('beforeunload', () => { try { localStorage.setItem(AUTO, serialize()); } catch (e) { } });
 };

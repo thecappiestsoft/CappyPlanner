@@ -31,6 +31,9 @@
       <button id="redoBtn" class="ib" data-l="Ponów (Ctrl+Y)|Redo (Ctrl+Y)" data-lt="title">↷</button>
     </div>
     <div class="sp"></div>
+    <div id="peers" class="peers" style="display:none" data-l="Osoby w pokoju – kliknij, aby zobaczyć|People in the room – click for details" data-lt="title"></div>
+    <button id="collabBtn" class="tb-btn" data-l="👥 Razem|👥 Together">👥 Razem</button>
+    <button id="meBtn" class="tb-btn me" data-l="Kim jestem (tylko na tym urządzeniu)|Who am I (this device only)" data-lt="title">🙂</button>
     <button id="expBtn" class="tb-btn pri" data-l="📤 Eksportuj|📤 Export">📤 Eksportuj</button>
     <button id="langBtn" class="ib txt" title="PL / EN">PL</button>
     <button id="themeBtn" class="ib" data-l="Jasny / ciemny interfejs|Light / dark interface" data-lt="title">🌓</button>
@@ -48,6 +51,7 @@
     <div id="zoomSeg" class="seg"><button data-zoom="day" data-l="Dni|Days">Dni</button><button data-zoom="week" data-l="Tygodnie|Weeks">Tygodnie</button><button data-zoom="month" data-l="Miesiące|Months">Miesiące</button></div>
     <button id="critBtn" class="btn sm tog" data-l="❗ Ścieżka krytyczna|❗ Critical path">❗ Ścieżka krytyczna</button>
     <button id="todayBtn" class="btn sm" data-l="📍 Dziś|📍 Today">📍 Dziś</button>
+    <button id="mineBtn" class="btn sm tog mine" data-l="⭐ Moje|⭐ Mine">⭐ Moje</button>
     <input id="fQ" class="fq" type="search" data-l="🔎 Szukaj zadania…|🔎 Find a task…" data-lt="ph">
     <select id="fWho" class="fwho"></select>
   </div>
@@ -70,6 +74,7 @@
 <script src="js/office.js"></script>
 <script src="js/views.js"></script>
 <script src="js/io.js"></script>
+<script src="js/collab.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/app.js"></script>
 </body>

@@ -35,6 +35,23 @@ Program jest pomyślany dla uczniów i nauczycieli: projekty grupowe, wycieczki,
 - Projekt: wykres postępu, najbliższe terminy, zespół (z liczbą zadań każdej osoby), kalendarz pracy.
 - Wyszukiwanie i filtr „czyje zadania”, cofanie i ponawianie, autozapis, PL / EN, tryb ciemny.
 
+### 🙂 Kim jestem (bez kont)
+- Imię i kolor wybierasz z zespołu albo wpisujesz. Zapisują się **tylko w tej przeglądarce**: nie ma kont, haseł ani serwera.
+- **⭐ Moje** filtruje Twoje zadania, a panel projektu pokazuje „📌 Moje zadania” na najbliższy tydzień.
+- **💬 Komentarze** do zadań z podpisem autora i informacja „ostatnio zmienił(a)”. Zapisują się w pliku projektu, więc działają też przy przesyłaniu sobie pliku `.KapiPlanner`.
+
+### 👥 Wspólna praca na żywo (bez przechowywania danych)
+- **👥 Razem → Utwórz pokój** tworzy link. Kto go otworzy, widzi projekt i każdą zmianę na bieżąco: na wykresie, w Kanbanie i w kalendarzu. Widać też, kto jest w pokoju i które zadanie ma zaznaczone.
+- **Nic nie jest przechowywane na serwerze.** Program działa jako zwykła strona (np. GitHub Pages):
+  - Dane idą **bezpośrednio między przeglądarkami** (WebRTC) i są szyfrowane (AES-GCM) kluczem z części linku po `#`, której przeglądarka nigdy nie wysyła do serwera.
+  - Do zestawienia połączenia służą publiczne brokery MQTT przez szyfrowany WebSocket (`broker.emqx.io`, `broker.hivemq.com`). Dostają wyłącznie zaszyfrowane wiadomości, bez zatrzymywania (QoS 0, bez `retain`).
+  - Gdy sieć (np. szkolna) blokuje połączenie bezpośrednie, te same zaszyfrowane wiadomości idą przez broker. W oknie współpracy widać wtedy „przez przekaźnik”.
+  - Zamiast publicznych brokerów można wpisać własne w ustawieniach przeglądarki: `localStorage['kapiplanner.prefs'].brokers`.
+- Zmiany łączą się bez konfliktów, bo każde zadanie, osoba, kolumna i komentarz ma własną wersję. Jednoczesna edycja różnych zadań nigdy się nie gubi, a przy tym samym polu wygrywa późniejsza zmiana.
+- Ctrl+Z cofa tylko Twoje zmiany. Po odświeżeniu strony wracasz do pokoju.
+- Projekt zostaje tylko na urządzeniach uczestników (autozapis). Warto zapisać go też do pliku 💾.
+- **Kto ma link, może edytować projekt.** Wysyłaj go tylko swojemu zespołowi.
+
 ## Zapis, eksport, import i druk
 
 | Rodzaj | Formaty |
@@ -90,7 +107,8 @@ Czysty JavaScript bez bibliotek i bez kroku budowania.
 - `js/views.js`: widoki Gantt, Kanban i Kalendarz, przeciąganie myszą
 - `js/office.js`: rasteryzacja, PDF, DOCX (z tabelami), PPTX
 - `js/io.js`: eksporty, importy, druk
-- `js/ui.js`: menu, panel zadania i projektu, okna, klawiatura
+- `js/collab.js`: „kim jestem”, wersje zmian (LWW), szyfrowanie, minimalny klient MQTT przez WebSocket, WebRTC, uczestnicy
+- `js/ui.js`: menu, panel zadania i projektu, okna (także „Kim jestem” i „Wspólna praca”), klawiatura
 - `js/app.js`: start, zapis i odczyt, autozapis, logo
 - `tools/test.py`: testy w Chromium (Playwright):
   - model: dni robocze, święta, zależności, ścieżka krytyczna,
@@ -98,7 +116,8 @@ Czysty JavaScript bez bibliotek i bez kroku budowania.
   - mysz: przesuwanie, długość, postęp, zależności,
   - klawiatura i grupy, panel zadania,
   - Kanban (przeciąganie kart, WIP), kalendarz,
-  - druk czarno-biały, wszystkie eksporty, importy (CSV, MS Project, GanttProject, Trello), LibreOffice
+  - druk czarno-biały, wszystkie eksporty, importy (CSV, MS Project, GanttProject, Trello), LibreOffice,
+  - „kim jestem”, komentarze, wspólna praca dwóch przeglądarek (WebRTC i tryb przekaźnika, jednoczesne zmiany, cofanie, powrót po odświeżeniu) z lokalnym brokerem `tools/mqtt_broker.py`
 - `tools/bundle.js`: wersja w jednym pliku `dist/KapiPlanner.html`
 
 ```
@@ -119,6 +138,9 @@ python tools/test.py
 - Microsoft, *Project XML Data Interchange Schema (MSPDI)*: format XML MS Project i ProjectLibre.
 - GanttProject, dokumentacja formatu `.gan`, ganttproject.biz.
 - Trello, eksport tablicy do JSON (Menu → Drukuj, eksportuj i udostępniaj).
+- OASIS, *MQTT Version 3.1.1*, 2014; W3C, *WebRTC: Real-Time Communication in Browsers*; W3C, *Web Cryptography API* (AES-GCM).
+- L. Lamport, *Time, Clocks, and the Ordering of Events in a Distributed System*, Communications of the ACM 21(7), 1978: zegar logiczny wersji.
+- M. Shapiro i in., *Conflict-free Replicated Data Types*, SSS 2011: rejestry „ostatni zapis wygrywa” (LWW).
 
 ## Licencja
 

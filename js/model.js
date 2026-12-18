@@ -117,10 +117,11 @@ KP.setProgress = (tk, v) => { tk.progress = Math.max(0, Math.min(100, Math.round
 KP.normalize = P => {
   if (!P || P.format !== KP.FORMAT || !Array.isArray(P.tasks)) throw new Error(t('To nie jest plik KapiPlanner.', 'This is not a KapiPlanner file.'));
   const d = KP.newProject(); P = Object.assign(d, P, { view: Object.assign(d.view, P.view || {}) });
-  if (!Array.isArray(P.columns) || !P.columns.length) P.columns = d.columns; if (!Array.isArray(P.people)) P.people = [];
+  if (!Array.isArray(P.columns) || !P.columns.length) P.columns = d.columns; if (!Array.isArray(P.people)) P.people = []; if (!Array.isArray(P.comments)) P.comments = [];
   const ids = new Set(P.tasks.map(x => x.id)); const cols = new Set(P.columns.map(c => c.id)); const ppl = new Set(P.people.map(x => x.id));
   P.tasks = P.tasks.filter(x => x && x.id && isFinite(KP.d2n(x.start))).map(x => Object.assign({ progress: 0, deps: [], who: [], tags: [], check: [], notes: '', prio: 'mid' }, x, { dur: Math.max(x.ms ? 0 : 1, x.dur | 0) }));
   for (const x of P.tasks) { x.deps = (x.deps || []).filter(i => ids.has(i) && i !== x.id); x.who = (x.who || []).filter(i => ppl.has(i)); if (!cols.has(x.col)) x.col = P.columns[0].id; if (x.parent && !ids.has(x.parent)) delete x.parent; }
+  P.comments = P.comments.filter(c => c && c.id && ids.has(c.task));
   return P;
 };
 
@@ -134,6 +135,6 @@ KP.undo = () => { if (!KP.hist.undo.length) return false; KP.hist.redo.push(snap
 KP.redo = () => { if (!KP.hist.redo.length) return false; KP.hist.undo.push(snap()); restore(KP.hist.redo.pop()); return true; };
 let lastKey = '', lastAt = 0;
 KP.change = (fn, o = {}) => { const now = Date.now(); if (!(o.merge && o.merge === lastKey && now - lastAt < 1500)) KP.pushHist(); lastKey = o.merge || ''; lastAt = now; fn(); if (!o.noSchedule) KP.schedule(); KP.dirty(); KP.render(); };
-KP.dirty = () => { KP.app && KP.app.autosave(); };
+KP.dirty = () => { KP.collab && KP.collab.scan(); KP.app && KP.app.autosave(); };
 KP.deep = deep;
 })();

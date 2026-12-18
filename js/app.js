@@ -11,13 +11,14 @@ APP.setLang = l => { KP.lang = l; KP.prefs.lang = l; KP.savePrefs(); document.do
 APP.theme = () => { const d = !document.body.classList.contains('dark'); document.body.classList.toggle('dark', d); KP.prefs.dark = d; KP.savePrefs(); };
 
 APP.newProject = (tpl, device) => {
+  if (KP.collab.room) KP.collab.leave();
   let P; if (tpl) P = tpl.make(); else { P = KP.newProject(); KP.P = P; P.people = [{ id: 'p1', name: t('Ja', 'Me'), color: '#ea580c' }]; P.tasks.push(KP.newTask(t('Pierwsze zadanie', 'First task'), KP.d2n(P.start), 3, { who: ['p1'] })); }
   KP.P = KP.normalize(P); APP.handle = null; KP.clearHist(); KP.views.sel = null; KP.views.selDep = null; KP.views._scrolled = false; KP.views.filter = { q: '', who: '' }; $('#fQ').value = '';
-  KP.render(); APP.autosave(); if (!tpl) setTimeout(() => KP.views.select(KP.P.tasks[0].id), 30);
+  KP.collab.reset(); KP.render(); APP.autosave(); if (!tpl) setTimeout(() => KP.views.select(KP.P.tasks[0].id), 30);
 };
 APP.loadProject = (obj, name) => {
   try { obj = KP.normalize(obj); } catch (e) { KP.ui.toast('⛔ ' + e.message, 'err'); return; }
-  KP.P = obj; KP.schedule(); KP.clearHist(); APP.handle = APP.handle || null; KP.views.sel = null; KP.views.selDep = null; KP.views._scrolled = false; KP.views.filter = { q: '', who: '' }; $('#fQ').value = ''; KP.render();
+  if (KP.collab.room) KP.collab.leave(); KP.P = obj; KP.schedule(); KP.collab.reset(); KP.clearHist(); APP.handle = APP.handle || null; KP.views.sel = null; KP.views.selDep = null; KP.views._scrolled = false; KP.views.filter = { q: '', who: '' }; $('#fQ').value = ''; KP.render();
   APP.autosave(); APP.addRecent(); if (name) KP.ui.toast('📂 ' + t('Otwarto', 'Opened') + ': ' + name);
 };
 const serialize = () => JSON.stringify(Object.assign({}, KP.P, { format: KP.FORMAT, version: KP.VERSION, app: 'KapiPlanner 1.0 – CappySoft.pl', modified: new Date().toISOString() }));
@@ -48,8 +49,9 @@ APP.init = () => {
   const tp = Q.get('template') && KP.template(Q.get('template')); if (tp) P = KP.normalize(tp.make());
   if (!P) P = KP.normalize(KP.TEMPLATES[0].make());
   KP.P = P; KP.schedule(); if (Q.get('view')) P.view.tab = Q.get('view');
-  KP.ui.init(); KP.render();
-  if (!Q.get('nostart') && !tp && !KP.prefs.seen) KP.ui.start(true);
+  KP.collab.reset(); KP.ui.init(); KP.render();
+  if (/kp=/.test(location.hash)) KP.ui.joinFlow();
+  else if (!Q.get('nostart') && !tp && !KP.prefs.seen) KP.ui.start(true);
   KP.prefs.seen = true; KP.savePrefs();
   window.addEventListener('beforeunload', () => { try { localStorage.setItem(AUTO, serialize()); } catch (e) { } });
 };

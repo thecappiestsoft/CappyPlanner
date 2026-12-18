@@ -3,10 +3,12 @@ Użycie: python3 tools/test.py [--out katalog]
 Sprawdza: model (dni robocze, święta, harmonogram, ścieżka krytyczna), przykłady, Gantt (mysz: przesuwanie, długość,
 postęp, zależności), klawiaturę, grupy, Kanban (przeciąganie kart), kalendarz, panel zadania, cofanie, druk
 oszczędzający tusz, wszystkie eksporty, importy (CSV, MS Project, GanttProject, Trello) i ponowne otwarcie projektu."""
-import sys, os, json, threading, http.server, functools, socketserver, zipfile, shutil, subprocess, shlex
+import sys, os, json, time, threading, http.server, functools, socketserver, zipfile, shutil, subprocess, shlex
 from xml.dom import minidom
 from playwright.sync_api import sync_playwright
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, 'tools')); from mqtt_broker import start as start_broker
+BROKER = start_broker()
 OUT = sys.argv[sys.argv.index('--out') + 1] if '--out' in sys.argv else '/tmp/kpl-test'
 os.makedirs(OUT, exist_ok=True)
 class Q(http.server.SimpleHTTPRequestHandler):
@@ -179,6 +181,66 @@ with sync_playwright() as p:
     for z in ('day', 'week', 'month'): E(f"KP.ui.setZoom('{z}');"); wait(30); widths.append(E("return +document.querySelector('#gSvg').getAttribute('width');"))
     ok(widths[0] > widths[1] > widths[2], f'skala dni / tygodnie / miesiące {widths}')
     E("KP.ui.exportDlg();"); ok(E("return document.querySelectorAll('.exp-it').length;") == len(ids), 'okno eksportu'); E("KP.ui.closeModal();")
+
+    print('13. Kim jestem (tylko na tym urządzeniu)')
+    home(); E("KP.app.newProject(KP.template('school'));")
+    pg.click('#meBtn'); wait(60); pg.click('.modal [data-pick="p2"]'); pg.click('.modal [data-ok]'); wait(60)
+    r = E("return [KP.me().name, KP.myPerson() && KP.myPerson().id, JSON.parse(localStorage.getItem('kapiplanner.prefs')).me.name];"); ok(r == ['Kuba', 'p2', 'Kuba'], f'wybór siebie z zespołu, zapis tylko w przeglądarce {r}')
+    pg.click('#mineBtn'); wait(50); r = E("return [KP.views.filter.who, document.querySelectorAll('.g-row:not(.dim):not(.grp)').length, KP.P.tasks.filter(t => (t.who || []).includes('p2')).length];"); ok(r[0] == 'p2' and r[1] == r[2], f'„⭐ Moje” pokazuje moje zadania {r}'); pg.click('#mineBtn')
+    E("KP.views.select(null);"); ok(E("return !!document.querySelector('#insp .mine');"), 'panel projektu: „Moje zadania”')
+    tid = E("const t = KP.P.tasks.find(x => !KP.isGroup(x)); KP.views.select(t.id); return t.id;"); wait(40)
+    pg.fill('#insp [data-f="cmnew"]', 'Zrobię to jutro'); pg.press('#insp [data-f="cmnew"]', 'Enter'); wait(60)
+    r = E(f"return [KP.P.comments.length, KP.P.comments[0].who, KP.P.comments[0].task === '{tid}', document.querySelectorAll('#insp .cm').length];"); ok(r == [1, 'Kuba', True, 1], f'komentarz z podpisem autora {r}')
+    pg.fill('#insp [data-f="name"]', 'Wybór tematu (nowy)'); wait(80); r = E(f"return KP.task('{tid}').ed;"); ok(r and r['n'] == 'Kuba', f'podpis „ostatnio zmienił(a)” {r and r["n"]}')
+    r = E("return JSON.parse(KP.app.serialize()).comments.length;"); ok(r == 1, 'komentarze zapisują się w pliku projektu')
+
+    print('14. Wspólna praca na żywo')
+    ctx2 = b.new_context(viewport={'width': 1300, 'height': 850}); pg2 = ctx2.new_page()
+    pg2.on('pageerror', lambda e: errs.append('B: ' + str(e))); pg2.on('console', lambda m: errs.append('B: ' + m.text) if m.type == 'error' else None)
+    E2 = lambda js: pg2.evaluate('async () => { ' + js + ' }')
+    setup = f"KP.collab.brokers = ['ws://127.0.0.1:{BROKER}/mqtt']; KP.collab.bc = false;"
+    def until(fn, ms=12000):
+        t0 = time.time()
+        while time.time() - t0 < ms / 1000:
+            try:
+                if fn(): return True
+            except Exception: pass
+            pg.wait_for_timeout(150)
+        return False
+    def room(relay):
+        E(setup + f" KP.collab.forceRelay = {str(relay).lower()}; KP.app.newProject(KP.template('school')); await KP.collab.create(); KP.render();")
+        link = E("return KP.collab.link();")
+        pg2.goto(URL); pg2.wait_for_timeout(300); E2(setup + f" KP.collab.forceRelay = {str(relay).lower()}; KP.setMe('Ola', '#db2777'); KP.app.newProject(KP.template('trip'));")
+        E2(f"location.hash = {json.dumps(link[link.index('#'):])};")
+        return link
+    link = room(False)
+    ok('#kp=' in link and len(link.split('#kp=')[1]) > 30, 'link do pokoju z kluczem po „#”')
+    ok(until(lambda: E2("return KP.P.tasks.length;") == E("return KP.P.tasks.length;") and E2("return KP.P.title;") == E("return KP.P.title;")), f'dołączający dostaje projekt ({E2("return KP.P.title;")})')
+    ok(until(lambda: E("return KP.collab.status().p2p;") == 1 and E2("return KP.collab.status().p2p;") == 1), f'połączenie bezpośrednie WebRTC {E("return KP.collab.status();")}')
+    ok(E("return document.querySelectorAll('#peers .pe').length;") == 2, 'uczestnicy widoczni w pasku')
+    t1, t2 = E("const L = KP.P.tasks.filter(x => !KP.isGroup(x)); return [L[0].id, L[1].id];")
+    E(f"KP.change(() => {{ KP.task('{t1}').name = 'Zmiana od Kuby'; }});"); E2(f"KP.change(() => {{ KP.setProgress(KP.task('{t2}'), 40); }});")
+    ok(until(lambda: E2(f"return KP.task('{t1}').name;") == 'Zmiana od Kuby' and E(f"return KP.task('{t2}').progress;") == 40), 'jednoczesne zmiany dwóch osób łączą się u obu')
+    r = E2(f"return KP.task('{t1}').ed;"); ok(r and r['n'] == 'Kuba', 'u drugiej osoby widać autora zmiany')
+    E2(f"KP.views.select('{t1}');"); ok(until(lambda: E(f"return !!document.querySelector('.g-row.peer-mark[data-id=\"{t1}\"]');")), 'zaznaczenie drugiej osoby widać na wykresie')
+    E2(f"KP.change(() => {{ KP.P.comments.push({{ id: 'kx', task: '{t1}', who: 'Ola', c: '#db2777', by: KP.me().id, at: new Date().toISOString(), text: 'ok!' }}); }}, {{ noSchedule: true }});")
+    ok(until(lambda: E("return KP.P.comments.some(c => c.id === 'kx');")), 'komentarz dociera do drugiej osoby')
+    n = E("return KP.P.tasks.length;"); E2(f"KP.ui.delTask('{t2}');"); ok(until(lambda: E("return KP.P.tasks.length;") == n - 1), 'usunięcie zadania u wszystkich')
+    E2("KP.ui.undo();"); ok(until(lambda: E("return KP.P.tasks.length;") == n), 'cofnięcie (Ctrl+Z) też się synchronizuje')
+    ok(E("return KP.task('" + t1 + "').name;") == 'Zmiana od Kuby' and E2("return KP.task('" + t1 + "').name;") == 'Zmiana od Kuby', 'cofnięcie u jednej osoby nie kasuje zmian drugiej')
+    E(f"const tk = KP.task('{t1}'); KP.change(() => {{ tk.start = KP.n2d(KP.d2n(tk.start) + 7); }});"); ok(until(lambda: E2(f"return KP.calc().get('{t1}').s;") == E(f"return KP.calc().get('{t1}').s;")), 'przesunięcie zadania przesuwa też zależne u drugiej osoby')
+    ok(until(lambda: json.dumps(E("return [KP.P.tasks.map(t => [t.id, t.start, t.dur, t.progress, t.name]), KP.P.people.length];")) == json.dumps(E2("return [KP.P.tasks.map(t => [t.id, t.start, t.dur, t.progress, t.name]), KP.P.people.length];"))), 'oba projekty są identyczne')
+    E("KP.collab.leave();"); ok(until(lambda: E2("return KP.collab.peers.size;") == 0), 'wyjście z pokoju widać u drugiej osoby')
+    E2("KP.collab.leave();")
+    link = room(True)
+    ok(until(lambda: E2("return KP.P.tasks.length;") == E("return KP.P.tasks.length;") and E2("return KP.P.title;") == E("return KP.P.title;")), 'tryb przekaźnika (sieć blokuje WebRTC): projekt dociera')
+    E(f"KP.change(() => {{ KP.P.tasks[2].name = 'Przez przekaźnik'; }});"); ok(until(lambda: E2("return KP.P.tasks[2].name;") == 'Przez przekaźnik'), 'tryb przekaźnika: zmiany docierają')
+    ok(E("return [...KP.collab.peers.values()][0].via;") == 'relay', 'oznaczenie „przez przekaźnik”')
+    E2("KP.change(() => { KP.P.title = 'Wspólny tytuł'; }, { noSchedule: true });"); ok(until(lambda: E("return KP.P.title;") == 'Wspólny tytuł'), 'zmiana nazwy projektu')
+    E2(f"KP.prefs.brokers = ['ws://127.0.0.1:{BROKER}/mqtt']; KP.savePrefs();"); pg2.reload(); pg2.wait_for_timeout(400)
+    r0 = until(lambda: E2("return !!KP.collab.room && KP.collab.peers.size === 1 && KP.P.title === 'Wspólny tytuł';")); ok(r0, 'odświeżenie strony wraca do pokoju')
+    pg2.click('#collabBtn'); pg2.wait_for_timeout(100); ok(pg2.locator('.modal .co-p').count() == 2, 'okno współpracy pokazuje uczestników')
+    E("KP.collab.leave();"); E2("KP.collab.leave();"); ctx2.close()
     b.close()
 
 errs = [e for e in errs if 'favicon' not in e]
