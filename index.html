@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>KapiPlanner</title>
+  <meta name="description" content="KapiPlanner – harmonogram Gantta połączony z tablicą Kanban, w przeglądarce. Zadania, zależności, kamienie milowe, ścieżka krytyczna, kalendarz. Eksport do PNG, PDF, Word, PowerPoint, Excel, MS Project, ICS. © 2026 CappySoft.pl">
+  <meta name="theme-color" content="#c2410c">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div id="app">
+  <header class="top">
+    <div class="brand"><span id="logo"></span><span class="bn">Kapi<b>Planner</b></span></div>
+    <input id="title" class="title-in" spellcheck="false" data-l="Nazwa projektu|Project name" data-lt="title">
+    <nav class="tb-menus">
+      <button class="tb-menu" data-menu="file" data-l="Plik|File">Plik</button>
+      <button class="tb-menu" data-menu="edit" data-l="Edycja|Edit">Edycja</button>
+      <button class="tb-menu" data-menu="view" data-l="Widok|View">Widok</button>
+      <button class="tb-menu" data-menu="help" data-l="Pomoc|Help">Pomoc</button>
+    </nav>
+    <div class="tb-sep"></div>
+    <div class="tb-icons">
+      <button id="newBtn" class="ib" data-l="Nowy projekt|New project" data-lt="title">🆕</button>
+      <button id="openBtn" class="ib" data-l="Otwórz / importuj (Ctrl+O)|Open / import (Ctrl+O)" data-lt="title">📂</button>
+      <button id="saveBtn" class="ib" data-l="Zapisz .KapiPlanner (Ctrl+S)|Save .KapiPlanner (Ctrl+S)" data-lt="title">💾</button>
+      <button id="printBtn" class="ib" data-l="Drukuj (Ctrl+P)|Print (Ctrl+P)" data-lt="title">🖨️</button>
+      <span class="tb-sep"></span>
+      <button id="undoBtn" class="ib" data-l="Cofnij (Ctrl+Z)|Undo (Ctrl+Z)" data-lt="title">↶</button>
+      <button id="redoBtn" class="ib" data-l="Ponów (Ctrl+Y)|Redo (Ctrl+Y)" data-lt="title">↷</button>
+    </div>
+    <div class="sp"></div>
+    <button id="expBtn" class="tb-btn pri" data-l="📤 Eksportuj|📤 Export">📤 Eksportuj</button>
+    <button id="langBtn" class="ib txt" title="PL / EN">PL</button>
+    <button id="themeBtn" class="ib" data-l="Jasny / ciemny interfejs|Light / dark interface" data-lt="title">🌓</button>
+    <button id="helpBtn" class="ib" data-l="Pomoc (F1)|Help (F1)" data-lt="title">❔</button>
+  </header>
+  <div class="bar">
+    <div class="vtabs" role="tablist">
+      <button class="vt" data-tab="gantt" role="tab"><span>📊</span> <span data-l="Harmonogram|Gantt chart">Harmonogram</span></button>
+      <button class="vt" data-tab="kanban" role="tab"><span>🗂</span> <span>Kanban</span></button>
+      <button class="vt" data-tab="cal" role="tab"><span>📅</span> <span data-l="Kalendarz|Calendar">Kalendarz</span></button>
+    </div>
+    <button id="addBtn" class="btn sm pri" data-l="＋ Zadanie|＋ Task">＋ Zadanie</button>
+    <button id="msBtn" class="btn sm" data-l="◆ Kamień milowy|◆ Milestone">◆ Kamień milowy</button>
+    <div class="sp"></div>
+    <div id="zoomSeg" class="seg"><button data-zoom="day" data-l="Dni|Days">Dni</button><button data-zoom="week" data-l="Tygodnie|Weeks">Tygodnie</button><button data-zoom="month" data-l="Miesiące|Months">Miesiące</button></div>
+    <button id="critBtn" class="btn sm tog" data-l="❗ Ścieżka krytyczna|❗ Critical path">❗ Ścieżka krytyczna</button>
+    <button id="todayBtn" class="btn sm" data-l="📍 Dziś|📍 Today">📍 Dziś</button>
+    <input id="fQ" class="fq" type="search" data-l="🔎 Szukaj zadania…|🔎 Find a task…" data-lt="ph">
+    <select id="fWho" class="fwho"></select>
+  </div>
+  <div class="main">
+    <section id="main" class="views" tabindex="0">
+      <div id="viewGantt" class="view v-gantt"></div>
+      <div id="viewKanban" class="view v-kanban"></div>
+      <div id="viewCal" class="view v-cal"></div>
+    </section>
+    <aside id="side" class="side"><div id="insp" class="insp"></div></aside>
+  </div>
+  <footer class="status"><div id="stLeft" class="st-left"></div><div class="st-right">© 2026 <a href="https://cappysoft.pl" target="_blank" rel="noopener">CappySoft.pl</a></div></footer>
+</div>
+<div id="gTip" class="g-tip"></div>
+<div id="toasts" class="toasts"></div>
+<script src="js/util.js"></script>
+<script src="js/model.js"></script>
+<script src="js/templates.js"></script>
+<script src="js/gantt.js"></script>
+<script src="js/office.js"></script>
+<script src="js/views.js"></script>
+<script src="js/io.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

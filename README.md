@@ -1,0 +1,125 @@
+# 🦫 KapiPlanner
+
+**Harmonogram Gantta połączony z tablicą Kanban, działający w przeglądarce.** Projekt planujesz na osi czasu: kto, co i do kiedy robi, oraz co musi poczekać na co. Postęp śledzisz na tablicy z kolumnami „Do zrobienia → W toku → Gotowe”. To samo zadanie widać w obu miejscach, więc przeniesienie karty do „Gotowe” od razu zmienia wykres.
+
+Program jest pomyślany dla uczniów i nauczycieli: projekty grupowe, wycieczki, plany nauki, koła zainteresowań. Działa bez instalacji i bez internetu, a pliki zostają na Twoim komputerze.
+
+👉 **Uruchom:** otwórz `index.html` albo jednoplikową wersję `dist/KapiPlanner.html`.
+
+---
+
+## Co potrafi
+
+### 📊 Harmonogram (Gantt)
+- Tabela zadań (start, koniec, dni robocze, postęp, osoby) obok osi czasu w skali **dni, tygodni albo miesięcy**.
+- Paski przeciąga się myszą:
+  - **środek** przesuwa zadanie,
+  - **prawy brzeg** zmienia długość,
+  - **trójkącik** u dołu ustawia postęp,
+  - **kółko** na końcu przeciągnięte na inne zadanie tworzy **zależność** („B zaczyna się po A”). Następne zadania przesuwają się wtedy same.
+- **Grupy zadań** (Tab robi z zadania podzadanie). Daty i postęp grupy liczą się z podzadań, a przeciągnięcie grupy przesuwa całość.
+- **Kamienie milowe** ◆, linia „dziś” i zadania po terminie oznaczone na czerwono.
+- **Ścieżka krytyczna** ❗: zadania bez zapasu, których opóźnienie przesunie koniec projektu.
+- **Dni robocze**: weekendy i **święta w Polsce** (także ruchome: Wielkanoc, Boże Ciało, Zielone Świątki) są pomijane. Dni pracy i własne dni wolne ustawisz w panelu projektu.
+
+### 🗂 Kanban
+- Karty z terminem, osobami, tagami, postępem, listą kontrolną i liczbą zależności.
+- Przeciąganie kart między kolumnami i w obrębie kolumny. Kolumna „Gotowe” ustawia 100%, a pierwsza kolumna 0%.
+- Własne kolumny: nazwa, kolor, kolejność i **limit kart (WIP)** z ostrzeżeniem.
+
+### 📅 Kalendarz
+- Widok miesiąca z zadaniami rozciągniętymi na dni robocze oraz nazwami świąt.
+
+### Panel zadania i projektu
+- Zadanie: nazwa, daty, długość, postęp (suwak i szybkie przyciski), kolumna, osoby, priorytet, kolor, tagi, poprzedniki, **lista kontrolna** (może sama liczyć postęp) i notatki.
+- Projekt: wykres postępu, najbliższe terminy, zespół (z liczbą zadań każdej osoby), kalendarz pracy.
+- Wyszukiwanie i filtr „czyje zadania”, cofanie i ponawianie, autozapis, PL / EN, tryb ciemny.
+
+## Zapis, eksport, import i druk
+
+| Rodzaj | Formaty |
+|---|---|
+| Projekt | **`.KapiPlanner`** (JSON) z autozapisem w przeglądarce i listą ostatnich projektów |
+| Obrazy | PNG, JPG, SVG: harmonogram, tablica Kanban albo oba |
+| Dokumenty | PDF, **Word** (raport: postęp, wykres, tabela, listy kontrolne), **PowerPoint** (podsumowanie, harmonogram, Kanban, zadania osób), raport HTML, Markdown |
+| Arkusze i dane | **Excel** (arkusz zadań i kolorowy wykres Gantta zbudowany z komórek), CSV, **iCalendar `.ics`** (terminy do Kalendarza Google, Outlooka, telefonu) |
+| Inne programy | **MS Project / ProjectLibre** (XML MSPDI), **GanttProject** (`.gan`) |
+| Import | `.KapiPlanner`, **Trello** (JSON z tablicy), MS Project / ProjectLibre (XML), GanttProject, CSV |
+
+**🖨️ Druk** (Ctrl+P): harmonogram, Kanban albo oba, na papierze A4, A3 lub Letter, poziomo albo pionowo, opcjonalnie z tabelą zadań. Tryb **🖤 oszczędzania tuszu** rysuje paski tylko obramowaniem, bez kolorowych teł, i jest widoczny w podglądzie przed drukiem.
+
+## Gotowe przykłady
+- 🎓 projekt grupowy w szkole (przygotowanie, badania, prezentacja);
+- 🚌 organizacja wycieczki;
+- 🎮 tworzenie gry w sprintach;
+- 📚 plan nauki do egzaminu ósmoklasisty;
+- 🌐 strona WWW koła informatycznego (otwiera się w widoku Kanban).
+
+## Skróty
+
+| Klawisz | Działanie |
+|---|---|
+| Enter | nowe zadanie pod zaznaczonym |
+| M | nowy kamień milowy |
+| F2 / dwuklik | zmiana nazwy |
+| Tab / Shift+Tab | zrób podzadaniem / wyciągnij z grupy |
+| ↑ ↓ | poprzednie / następne zadanie |
+| Alt+↑ / Alt+↓ | przesuń zadanie w górę / w dół listy |
+| ← → (Shift) | przesuń zadanie o dzień roboczy (o 5 dni) |
+| + / − | wydłuż / skróć o dzień |
+| Del | usuń zadanie lub zaznaczoną zależność |
+| Ctrl+D | duplikuj |
+| 1 / 2 / 3 | Gantt / Kanban / Kalendarz |
+| T | przewiń do dziś |
+| Ctrl+F | szukaj |
+| Ctrl+Z / Ctrl+Y | cofnij / ponów |
+| Ctrl+S / Ctrl+O | zapisz / otwórz |
+| Ctrl+E / Ctrl+P | eksport / druk |
+| F1 | pomoc |
+
+Adres `index.html?template=trip&view=kanban&lang=en&dark=1` otwiera wybrany przykład, widok, język i motyw.
+
+## Budowa
+
+Czysty JavaScript bez bibliotek i bez kroku budowania.
+
+- `js/util.js`: tekst, ZIP, kompresja, pobieranie
+- `js/model.js`: daty jako numery dni, dni robocze i święta, zadania, grupy, harmonogram zależności, ścieżka krytyczna, historia
+- `js/templates.js`: przykłady (daty liczone od najbliższego poniedziałku)
+- `js/gantt.js`: wykres Gantta: oś czasu, paski, strzałki zależności, eksport SVG
+- `js/views.js`: widoki Gantt, Kanban i Kalendarz, przeciąganie myszą
+- `js/office.js`: rasteryzacja, PDF, DOCX (z tabelami), PPTX
+- `js/io.js`: eksporty, importy, druk
+- `js/ui.js`: menu, panel zadania i projektu, okna, klawiatura
+- `js/app.js`: start, zapis i odczyt, autozapis, logo
+- `tools/test.py`: testy w Chromium (Playwright):
+  - model: dni robocze, święta, zależności, ścieżka krytyczna,
+  - przykłady,
+  - mysz: przesuwanie, długość, postęp, zależności,
+  - klawiatura i grupy, panel zadania,
+  - Kanban (przeciąganie kart, WIP), kalendarz,
+  - druk czarno-biały, wszystkie eksporty, importy (CSV, MS Project, GanttProject, Trello), LibreOffice
+- `tools/bundle.js`: wersja w jednym pliku `dist/KapiPlanner.html`
+
+```
+pip install playwright pypdf python-docx python-pptx openpyxl
+python -m playwright install chromium
+python tools/test.py
+```
+
+## Źródła
+
+- H. L. Gantt, *Work, Wages, and Profits*, The Engineering Magazine Co., 1910: pierwowzór wykresu harmonogramu.
+- J. E. Kelley, M. R. Walker, *Critical-Path Planning and Scheduling*, Proceedings of the Eastern Joint Computer Conference, 1959: metoda ścieżki krytycznej.
+- D. J. Anderson, *Kanban: Successful Evolutionary Change for Your Technology Business*, Blue Hole Press, 2010: tablica Kanban i limity WIP.
+- *Ustawa z dnia 18 stycznia 1951 r. o dniach wolnych od pracy* (Dz.U. 1951 nr 4 poz. 28, z późn. zm.): wykaz świąt w Polsce, w tym Wigilia od 2025 r.
+- J.-M. Oudin (1940), opisany w: D. E. Knuth, *The Art of Computer Programming*, t. 1, Addison-Wesley: algorytm daty Wielkanocy.
+- RFC 5545, *Internet Calendaring and Scheduling Core Object Specification (iCalendar)*, IETF, 2009.
+- ECMA-376, *Office Open XML File Formats*: DOCX, PPTX, XLSX.
+- Microsoft, *Project XML Data Interchange Schema (MSPDI)*: format XML MS Project i ProjectLibre.
+- GanttProject, dokumentacja formatu `.gan`, ganttproject.biz.
+- Trello, eksport tablicy do JSON (Menu → Drukuj, eksportuj i udostępniaj).
+
+## Licencja
+
+Kod: [MIT](LICENSE). © 2026 [CappySoft.pl](https://cappysoft.pl)
