@@ -1,5 +1,7 @@
 # 🦫 KapiPlanner
 
+🌐 **Opis, zrzuty ekranu i wskazówki dla nauczycieli:** [KapiPlanner na CappySoft.pl](https://cappysoft.pl/2026/12/18/kapiplanner/)
+
 **Harmonogram Gantta połączony z tablicą Kanban, działający w przeglądarce.** Projekt planujesz na osi czasu: kto, co i do kiedy robi, oraz co musi poczekać na co. Postęp śledzisz na tablicy z kolumnami „Do zrobienia → W toku → Gotowe”. To samo zadanie widać w obu miejscach, więc przeniesienie karty do „Gotowe” od razu zmienia wykres.
 
 Program jest pomyślany dla uczniów i nauczycieli: projekty grupowe, wycieczki, plany nauki, koła zainteresowań. Działa bez instalacji i bez internetu, a pliki zostają na Twoim komputerze.
