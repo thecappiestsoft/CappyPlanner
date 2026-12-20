@@ -228,6 +228,11 @@ with sync_playwright() as p:
     n = E("return KP.P.tasks.length;"); E2(f"KP.ui.delTask('{t2}');"); ok(until(lambda: E("return KP.P.tasks.length;") == n - 1), 'usunięcie zadania u wszystkich')
     E2("KP.ui.undo();"); ok(until(lambda: E("return KP.P.tasks.length;") == n), 'cofnięcie (Ctrl+Z) też się synchronizuje')
     ok(E("return KP.task('" + t1 + "').name;") == 'Zmiana od Kuby' and E2("return KP.task('" + t1 + "').name;") == 'Zmiana od Kuby', 'cofnięcie u jednej osoby nie kasuje zmian drugiej')
+    # zmiana od drugiej osoby przychodzi w trakcie przeciągania; zaraz po upuszczeniu – własna zmiana. Obie muszą dotrzeć do obu osób.
+    E("document.body.classList.add('g-dragging');"); E2(f"KP.change(() => {{ KP.task('{t2}').name = 'Ola w trakcie'; }});"); pg.wait_for_timeout(900)
+    ok(E(f"return KP.task('{t2}').name;") != 'Ola w trakcie', 'w trakcie przeciągania cudze zmiany czekają')
+    E(f"document.body.classList.remove('g-dragging'); KP.change(() => {{ KP.task('{t1}').name = 'Po upuszczeniu'; }});")
+    ok(until(lambda: E2(f"return KP.task('{t1}').name;") == 'Po upuszczeniu' and E(f"return KP.task('{t2}').name;") == 'Ola w trakcie'), 'po przeciągnięciu własna zmiana dociera, a czekająca zmiana drugiej osoby też jest')
     E(f"const tk = KP.task('{t1}'); KP.change(() => {{ tk.start = KP.n2d(KP.d2n(tk.start) + 7); }});"); ok(until(lambda: E2(f"return KP.calc().get('{t1}').s;") == E(f"return KP.calc().get('{t1}').s;")), 'przesunięcie zadania przesuwa też zależne u drugiej osoby')
     ok(until(lambda: json.dumps(E("return [KP.P.tasks.map(t => [t.id, t.start, t.dur, t.progress, t.name]), KP.P.people.length];")) == json.dumps(E2("return [KP.P.tasks.map(t => [t.id, t.start, t.dur, t.progress, t.name]), KP.P.people.length];"))), 'oba projekty są identyczne')
     E("KP.collab.leave();"); ok(until(lambda: E2("return KP.collab.peers.size;") == 0), 'wyjście z pokoju widać u drugiej osoby')
