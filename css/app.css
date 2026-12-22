@@ -284,3 +284,14 @@ input.err { border-color: var(--err) !important; box-shadow: 0 0 0 3px rgba(220,
 .st-co { color: #16a34a; font-weight: 700; }
 @media (max-width: 1250px) { .me-n { display: none; } .tb-btn.me { padding: 3px 4px; } }
 .co-link input { flex: 3 !important; } .co-link .btn { flex: 1 !important; }
+
+/* kod i QR do wspólnej pracy */
+.co-code { display: flex; gap: 16px; align-items: center; margin: 12px 0; }
+.co-code > div { flex: 1; min-width: 0; }
+.co-qr { flex: none; width: 150px; padding: 0; border: 0; border-radius: 8px; background: #fff; cursor: zoom-in; line-height: 0; overflow: hidden; }
+.co-qr svg { width: 100%; height: auto; display: block; }
+.co-num { display: block; font: 700 30px/1.25 var(--mono); letter-spacing: 1px; white-space: nowrap; }
+.co-big .co-code { flex-direction: column; text-align: center; }
+.co-big .co-qr { width: min(100%, 56vh); cursor: zoom-out; }
+.co-big .co-num { font-size: clamp(30px, 9vw, 52px); }
+@media (max-width: 420px) { .co-code { flex-direction: column; text-align: center; } }

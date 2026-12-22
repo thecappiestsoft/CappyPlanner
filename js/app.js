@@ -50,6 +50,7 @@ APP.init = () => {
   if (!P) P = KP.normalize(KP.TEMPLATES[0].make());
   KP.P = P; KP.schedule(); if (Q.get('view')) P.view.tab = Q.get('view');
   KP.collab.reset(); KP.ui.init(); KP.render();
+  KP.collab.code.boot();
   if (/kp=/.test(location.hash)) KP.ui.joinFlow();
   else if (!Q.get('nostart') && !tp && !KP.prefs.seen) KP.ui.start(true);
   KP.prefs.seen = true; KP.savePrefs();

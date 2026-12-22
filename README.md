@@ -44,6 +44,7 @@ Program jest pomyślany dla uczniów i nauczycieli: projekty grupowe, wycieczki,
 
 ### 👥 Wspólna praca na żywo (bez przechowywania danych)
 - **👥 Razem → Utwórz pokój** tworzy link. Kto go otworzy, widzi projekt i każdą zmianę na bieżąco: na wykresie, w Kanbanie i w kalendarzu. Widać też, kto jest w pokoju i które zadanie ma zaznaczone.
+- **Kod i QR**: w tym samym oknie jest kod QR z linkiem, a „Pokaż krótki kod” daje kod w rodzaju `K7MX-4QTR` do wpisania w 👥 Razem. Krótki kod działa, dopóki otwarta jest karta, która go pokazuje; link działa jak dawniej. Kto zna kod, może edytować projekt, więc po zebraniu grupy można go wyłączyć. Kod podaje link przez zaszyfrowany pokój [KapiRoom](https://github.com/thecappiestsoft/KapiRoom) (`js/kapi-room.js`, kopia modułu, nie zmieniać tutaj).
 - **Nic nie jest przechowywane na serwerze.** Program działa jako zwykła strona (np. GitHub Pages):
   - Dane idą **bezpośrednio między przeglądarkami** (WebRTC) i są szyfrowane (AES-GCM) kluczem z części linku po `#`, której przeglądarka nigdy nie wysyła do serwera.
   - Do zestawienia połączenia służą publiczne brokery MQTT przez szyfrowany WebSocket (`broker.emqx.io`, `broker.hivemq.com`). Dostają wyłącznie zaszyfrowane wiadomości, bez zatrzymywania (QoS 0, bez `retain`).
@@ -147,3 +148,5 @@ python tools/test.py
 ## Licencja
 
 Kod: [MIT](LICENSE). © 2026 [CappySoft.pl](https://cappysoft.pl)
+
+Test kodu i QR: `node tools/code-test.js` (Chrome albo Edge).
