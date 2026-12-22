@@ -1,7 +1,7 @@
 /* KapiPlanner · wykres Gantta: geometria, rysowanie (ekran i eksport), przeciąganie pasków, zależności */
 'use strict';
 (function () {
-const { t, esc, $, F } = KP;
+const { t, esc, $, F, color } = KP;
 const G = KP.gantt = {};
 const RH = 34, HH = 54;
 const PX = { day: 32, week: 13, month: 4.6 };
@@ -9,7 +9,7 @@ const mix = (hex, w, k) => { const p = h => parseInt(String(h).replace('#', '').
 KP.mix = mix;
 const textOn = hex => { const v = parseInt(String(hex).replace('#', '').padEnd(6, '0').slice(0, 6), 16); return 0.299 * (v >> 16) + 0.587 * ((v >> 8) & 255) + 0.114 * (v & 255) > 160 ? '#1e293b' : '#ffffff'; };
 KP.textOn = textOn;
-KP.colorOf = tk => tk.color || (tk.who && tk.who[0] && KP.person(tk.who[0]) ? KP.person(tk.who[0]).color : '') || (KP.col(tk.col) && KP.col(tk.col).done ? '#16a34a' : '#3b82f6');
+KP.colorOf = tk => color(tk.color) || (tk.who && tk.who[0] && KP.person(tk.who[0]) ? color(KP.person(tk.who[0]).color) : '') || (KP.col(tk.col) && KP.col(tk.col).done ? '#16a34a' : '#3b82f6');
 
 /** geometria osi czasu */
 G.geo = (C, zoom = (KP.P.view || {}).zoom || 'day') => {
@@ -64,14 +64,14 @@ G.body = (rows, C, g, o = {}) => {
     const x1 = g.x(a.e + 1) - (a.dur === 0 ? g.px / 2 - 8 : 0), y1 = ia * RH + RH / 2, x2 = g.x(b.s) + (b.dur === 0 ? g.px / 2 - 8 : 0), y2 = ib * RH + RH / 2;
     const c = crit.has(d) && crit.has(r.tk.id) && !mono ? '#dc2626' : mono ? '#000' : '#64748b'; const on = o.selDep === d + '>' + r.tk.id;
     let p; if (x2 - x1 >= 16) p = `M${F(x1)} ${F(y1)}H${F(x1 + 8)}V${F(y2)}H${F(x2 - 1)}`; else { const ym = ib > ia ? ib * RH : (ib + 1) * RH; p = `M${F(x1)} ${F(y1)}H${F(x1 + 8)}V${F(ym)}H${F(x2 - 10)}V${F(y2)}H${F(x2 - 1)}`; }
-    deps += `<g class="g-dep${on ? ' on' : ''}" data-dep="${d}>${r.tk.id}"><path d="${p}" fill="none" stroke="transparent" stroke-width="10"/><path d="${p}" fill="none" stroke="${on ? '#ea580c' : c}" stroke-width="${on ? 2.4 : 1.5}" stroke-linejoin="round"/><path d="M${F(x2)} ${F(y2)}l-7 -4v8z" fill="${on ? '#ea580c' : c}"/></g>`;
+    deps += `<g class="g-dep${on ? ' on' : ''}" data-dep="${esc(d + '>' + r.tk.id)}"><path d="${p}" fill="none" stroke="transparent" stroke-width="10"/><path d="${p}" fill="none" stroke="${on ? '#ea580c' : c}" stroke-width="${on ? 2.4 : 1.5}" stroke-linejoin="round"/><path d="M${F(x2)} ${F(y2)}l-7 -4v8z" fill="${on ? '#ea580c' : c}"/></g>`;
   }
   // paski
   let bars = '';
   rows.forEach((r, i) => {
     const tk = r.tk, c = C.get(tk.id); const y = i * RH; const x1 = g.x(c.s), x2 = g.x(c.e + 1); const col = mono ? '#000000' : KP.colorOf(tk); const isC = crit.has(tk.id) && !mono;
-    let b = `<g class="g-bar${sel === tk.id ? ' sel' : ''}" data-bar="${tk.id}">`;
-    if (c.group) { const h = 9, yy = y + 11; b += `<path d="M${F(x1)} ${yy}H${F(x2)}V${yy + h}L${F(x2 - 7)} ${yy + h + 6}L${F(x2 - 14)} ${yy + h}H${F(x1 + 14)}L${F(x1 + 7)} ${yy + h + 6}L${F(x1)} ${yy + h}Z" fill="${mono ? '#fff' : tk.color || '#334155'}" stroke="${mono ? '#000' : 'none'}"/>${c.progress && !mono ? `<rect x="${F(x1)}" y="${yy}" width="${F((x2 - x1) * c.progress / 100)}" height="4" fill="#f59e0b"/>` : ''}`; }
+    let b = `<g class="g-bar${sel === tk.id ? ' sel' : ''}" data-bar="${esc(tk.id)}">`;
+    if (c.group) { const h = 9, yy = y + 11; b += `<path d="M${F(x1)} ${yy}H${F(x2)}V${yy + h}L${F(x2 - 7)} ${yy + h + 6}L${F(x2 - 14)} ${yy + h}H${F(x1 + 14)}L${F(x1 + 7)} ${yy + h + 6}L${F(x1)} ${yy + h}Z" fill="${mono ? '#fff' : color(tk.color, '#334155')}" stroke="${mono ? '#000' : 'none'}"/>${c.progress && !mono ? `<rect x="${F(x1)}" y="${yy}" width="${F((x2 - x1) * c.progress / 100)}" height="4" fill="#f59e0b"/>` : ''}`; }
     else if (c.dur === 0) { const cx = g.x(c.s) + g.px / 2, cy = y + RH / 2; b += `<path d="M${F(cx)} ${F(cy - 9)}L${F(cx + 9)} ${F(cy)}L${F(cx)} ${F(cy + 9)}L${F(cx - 9)} ${F(cy)}Z" fill="${mono ? '#fff' : tk.progress >= 100 ? '#16a34a' : '#7c3aed'}" stroke="${mono ? '#000' : isC ? '#dc2626' : '#ffffff'}" stroke-width="${isC || mono ? 2 : 1.5}"/>`; }
     else {
       const yy = y + 7, h = RH - 14, w = Math.max(4, x2 - x1 - 2), p = Math.max(0, Math.min(100, c.progress));

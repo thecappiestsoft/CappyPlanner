@@ -37,18 +37,18 @@ APP.autosave = () => { clearTimeout(saveT); saveT = setTimeout(() => { try { loc
 APP.saveView = () => APP.autosave();
 APP.hasAutosave = () => { try { return !!localStorage.getItem(AUTO); } catch (e) { return false; } };
 APP.savedLabel = () => (APP.autoAt ? `✓ ${t('autozapis', 'autosaved')} ${APP.autoAt.toLocaleTimeString(KP.lang === 'en' ? 'en-GB' : 'pl-PL', { hour: '2-digit', minute: '2-digit' })}` : '');
-APP.recent = () => { try { return JSON.parse(localStorage.getItem(RECENT)) || []; } catch (e) { return []; } };
+APP.recent = () => { try { const L = JSON.parse(localStorage.getItem(RECENT)); return Array.isArray(L) ? L.filter(r => KP.isObj(r) && typeof r.data === 'string').map(r => ({ title: KP.text(r.title), at: +r.at || 0, n: +r.n || 0, data: r.data })) : []; } catch (e) { return []; } };
 APP.addRecent = () => { try { const data = serialize(); if (data.length > 2500000) return; const L = APP.recent().filter(r => r.title !== KP.P.title); L.unshift({ title: KP.P.title, at: Date.now(), n: KP.P.tasks.length, data }); localStorage.setItem(RECENT, JSON.stringify(L.slice(0, 5))); } catch (e) { } };
-APP.openRecent = i => { const r = APP.recent()[i]; if (r) APP.loadProject(JSON.parse(r.data)); };
+APP.openRecent = i => { const r = APP.recent()[i]; if (!r) return; let o = null; try { o = JSON.parse(r.data); } catch (e) { } APP.loadProject(o); };
 
 APP.init = () => {
-  KP.lang = Q.get('lang') || KP.prefs.lang || ((navigator.language || 'pl').startsWith('pl') ? 'pl' : 'en'); document.documentElement.lang = KP.lang;
+  const L = [Q.get('lang'), KP.prefs.lang].find(l => l === 'pl' || l === 'en'); KP.lang = L || ((navigator.language || 'pl').startsWith('pl') ? 'pl' : 'en'); document.documentElement.lang = KP.lang;
   if (Q.get('dark') === '1' || (Q.get('dark') !== '0' && KP.prefs.dark)) document.body.classList.add('dark');
   $('#logo').innerHTML = KP.LOGO(30);
   let P = null; try { P = JSON.parse(localStorage.getItem(AUTO)); if (P) P = KP.normalize(P); } catch (e) { P = null; }
   const tp = Q.get('template') && KP.template(Q.get('template')); if (tp) P = KP.normalize(tp.make());
   if (!P) P = KP.normalize(KP.TEMPLATES[0].make());
-  KP.P = P; KP.schedule(); if (Q.get('view')) P.view.tab = Q.get('view');
+  KP.P = P; KP.schedule(); P.view.tab = KP.oneOf(Q.get('view'), ['gantt', 'kanban', 'cal'], P.view.tab);
   KP.collab.reset(); KP.ui.init(); KP.render();
   KP.collab.code.boot();
   if (/kp=/.test(location.hash)) KP.ui.joinFlow();

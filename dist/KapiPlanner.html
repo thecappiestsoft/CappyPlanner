@@ -374,8 +374,8 @@ const KP = window.KP = window.KP || {};
 KP.lang = 'pl';
 /** tekst w bieżącym języku */
 const t = (pl, en) => (KP.lang === 'en' && en !== undefined ? en : pl);
-const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-const xesc = s => esc(s).replace(/'/g, '&apos;').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '');
+const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+const xesc = s => esc(s).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '');
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -384,6 +384,40 @@ let _uid = Date.now() % 100000;
 const uid = (p = 'n') => p + (++_uid).toString(36) + Math.random().toString(36).slice(2, 5);
 const deep = o => JSON.parse(JSON.stringify(o));
 const fmtN = v => String(Math.round(v * 100) / 100);
+
+/* ---------- dane z zewnątrz (plik, import, pamięć przeglądarki, link, współpraca) ----------
+   Dwa poziomy: na wejściu sprawdzamy typy, identyfikatory i kolory, a przy wstawianiu do HTML i SVG i tak zabezpieczamy każdy tekst (esc). */
+const BADKEY = /^(?:__proto__|prototype|constructor)$/;
+/** kopia zwykłych danych: bez kluczy zmieniających obiekt i bez zbyt głębokich zagnieżdżeń */
+const plain = (v, d = 0) => {
+  if (v === null || typeof v === 'string' || typeof v === 'boolean') return v; if (typeof v === 'number') return isFinite(v) ? v : null; if (typeof v !== 'object' || d > 40) return undefined;
+  if (Array.isArray(v)) return v.map(x => { const y = plain(x, d + 1); return y === undefined ? null : y; });
+  const o = {}; for (const k of Object.keys(v)) if (!BADKEY.test(k)) { const y = plain(v[k], d + 1); if (y !== undefined) o[k] = y; } return o;
+};
+const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
+const text = (v, def = '') => (typeof v === 'string' ? v : typeof v === 'number' || typeof v === 'boolean' ? String(v) : def);
+const oneOf = (v, list, def) => (list.includes(v) ? v : def);
+/** bezpieczny identyfikator: poprawny zostaje, z każdego innego powstaje zawsze ten sam skrót (u wszystkich współpracujących jednakowy) */
+const safeId = v => {
+  const s = text(v); if (!s) return ''; if (/^\w[\w.:-]{0,79}$/.test(s) && !BADKEY.test(s)) return s;
+  const h = seed => { let a = 0xdeadbeef ^ seed, b = 0x41c6ce57 ^ seed; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); } a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909); b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909); return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36); };
+  return 'x' + h(0) + h(7);
+};
+/** kolor, który można wstawić do stylu lub SVG; inaczej wartość domyślna */
+const color = (v, def = '') => (typeof v === 'string' && /^(?:#[0-9a-f]{3,8}|[a-z]{3,30}|(?:rgb|hsl)a?\([\d\s.,%/-]{1,60}\))$/i.test(v) ? v : def);
+/** powtórzony identyfikator dostaje dopisek, żeby nic nie zginęło */
+const uniqueIds = L => { const used = new Set(); for (const x of L) { let id = x.id, k = 2; while (used.has(id)) id = safeId(x.id.slice(0, 70) + '-' + k++); x.id = id; used.add(id); } return L; };
+/** tożsamość i adresy przekaźników z pamięci przeglądarki */
+const cleanPrefs = p => {
+  p = plain(p); if (!isObj(p)) return {}; if ('lang' in p && !/^(pl|en)$/.test(p.lang)) delete p.lang;
+  if ('me' in p) { if (!isObj(p.me)) delete p.me; else { const m = p.me; if (!/^[\w-]{1,64}$/.test(text(m.id))) delete m.id; m.name = text(m.name).slice(0, 40); if (!color(m.color)) delete m.color; } }
+  if ('brokers' in p) p.brokers = Array.isArray(p.brokers) ? p.brokers.filter(u => typeof u === 'string' && /^wss?:\/\/[^\s"'<>]+$/i.test(u)) : [];
+  for (const k of ['expOpts', 'printOpts']) if (k in p) { const o = p[k], r = {}; if (isObj(o)) { const E = { view: ['gantt', 'kanban', 'both'], scale: [1, 2, 3, 4], paper: ['a4', 'a3', 'letter', 'fit'], orient: ['auto', 'portrait', 'landscape'] }; for (const f of Object.keys(o)) { if (Object.prototype.hasOwnProperty.call(E, f) ? E[f].includes(o[f]) : f === 'quality' ? o[f] >= 0.1 && o[f] <= 1 && typeof o[f] === 'number' : typeof o[f] === 'boolean') r[f] = o[f]; } } p[k] = r; }
+  return p;
+};
+/** wiadomość o zmianach we wspólnej pracy: [klucz, wartość JSON albo null, [zegar, urządzenie]]; niepoprawne pomijamy */
+const cleanVersion = v => (Array.isArray(v) && typeof v[0] === 'number' && v[0] >= 0 && v[0] <= Number.MAX_SAFE_INTEGER && typeof v[1] === 'string' && v[1].length <= 64 ? [v[0], v[1]] : null);
+const goodId = v => typeof v === 'string' && v.length > 0 && v.length <= 64;
 
 /* ---------- pomiar i łamanie tekstu ---------- */
 const F = n => String(Math.round(n * 10) / 10);
@@ -510,14 +544,14 @@ function readFileAs(file, how = 'text') {
   return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; if (how === 'text') r.readAsText(file); else if (how === 'url') r.readAsDataURL(file); else r.readAsArrayBuffer(file); });
 }
 
-Object.assign(KP, { F, t, esc, xesc, $, $$, clamp, round, uid, deep, fmtN, measure, wrap, FONT, MONO, dist, center, rectHit, rectsOverlap, bboxOf, polyLen, polyAt, segDist, crc32, makeZip, readZip, inflateRaw, deflateRaw, zlibDeflate, b64, unb64, u8, download, safeName, readFileAs });
+Object.assign(KP, { F, t, esc, xesc, plain, isObj, text, oneOf, safeId, color, uniqueIds, cleanPrefs, cleanVersion, goodId, $, $$, clamp, round, uid, deep, fmtN, measure, wrap, FONT, MONO, dist, center, rectHit, rectsOverlap, bboxOf, polyLen, polyAt, segDist, crc32, makeZip, readZip, inflateRaw, deflateRaw, zlibDeflate, b64, unb64, u8, download, safeName, readFileAs });
 
 </script>
 <script>
 /* KapiPlanner · model: daty i dni robocze, święta, zadania, zależności, harmonogram, ścieżka krytyczna, historia */
 'use strict';
 (function () {
-const { t, uid, deep } = KP;
+const { t, uid, deep, plain, isObj, text, oneOf, safeId, color, uniqueIds } = KP;
 KP.FORMAT = 'KapiPlanner'; KP.VERSION = 1; KP.EXT = '.KapiPlanner';
 
 /* ---------- daty (numer dnia od 1970-01-01, UTC) ---------- */
@@ -577,7 +611,7 @@ KP.depth = tk => { let d = 0, p = tk.parent, k = 0; while (p && k++ < 50) { d++;
 /** wyliczone wartości: s, e (numery dni), dur, progress (dla grup – z podzadań) */
 KP.calc = () => {
   const C = new Map(); const T = KP.P.tasks;
-  for (const tk of T) { const s = KP.nextWork(KP.d2n(tk.start)); C.set(tk.id, { s, e: tk.ms ? s : KP.endOf(s, Math.max(1, tk.dur | 0)), dur: tk.ms ? 0 : Math.max(1, tk.dur | 0), progress: tk.progress || 0, group: false }); }
+  for (const tk of T) { const s = KP.nextWork(KP.d2n(tk.start)); C.set(tk.id, { s, e: tk.ms ? s : KP.endOf(s, Math.max(1, tk.dur | 0)), dur: tk.ms ? 0 : Math.max(1, tk.dur | 0), progress: +tk.progress || 0, group: false }); }
   const order = [...T].sort((a, b) => KP.depth(b) - KP.depth(a));
   for (const tk of order) { const ch = T.filter(x => x.parent === tk.id); if (!ch.length) continue; const cs = ch.map(x => C.get(x.id)); const c = C.get(tk.id); c.group = true; c.s = Math.min(...cs.map(x => x.s)); c.e = Math.max(...cs.map(x => x.e)); c.dur = KP.workBetween(c.s, c.e); const w = cs.reduce((a, x) => a + Math.max(1, x.dur), 0); c.progress = Math.round(cs.reduce((a, x) => a + x.progress * Math.max(1, x.dur), 0) / w); }
   return C;
@@ -630,14 +664,44 @@ KP.setCol = (tk, colId) => { const c = KP.col(colId); const first = KP.P.columns
 KP.setProgress = (tk, v) => { tk.progress = Math.max(0, Math.min(100, Math.round(v))); const d = KP.doneCol(); const first = KP.P.columns[0]; if (tk.progress >= 100) tk.col = d.id; else if (tk.col === d.id) tk.col = (KP.P.columns[1] || first).id; else if (tk.progress > 0 && tk.col === first.id && KP.P.columns.length > 2) tk.col = KP.P.columns[1].id; };
 
 /* ---------- normalizacja ---------- */
+const day = s => { const n = KP.d2n(text(s)); return isFinite(n) ? KP.n2d(n) : ''; };
+const refs = v => (Array.isArray(v) ? v.map(safeId).filter(Boolean) : []);
+const flags = (x, ...keys) => { for (const k of keys) if (k in x) x[k] = !!x[k]; };
+/** czyszczenie pojedynczych elementów projektu: z pliku i z każdej zmiany od współpracujących osób; null = nie da się użyć */
+const CL = KP.clean = {
+  t: v => {
+    const x = plain(v); if (!isObj(x)) return null; x.id = safeId(x.id); x.start = day(x.start); if (!x.id || !x.start) return null;
+    x.name = text(x.name); flags(x, 'ms', 'collapsed', 'ckSync'); x.dur = Math.min(9999, Math.max(x.ms ? 0 : 1, x.dur | 0)); x.progress = Math.max(0, Math.min(100, +x.progress || 0));
+    x.deps = refs(x.deps); x.who = refs(x.who); x.col = safeId(x.col); if ('parent' in x && !(x.parent = safeId(x.parent))) delete x.parent;
+    x.prio = oneOf(x.prio, ['low', 'mid', 'high'], 'mid'); x.notes = text(x.notes); x.tags = Array.isArray(x.tags) ? x.tags.map(g => text(g)).filter(Boolean) : [];
+    x.check = Array.isArray(x.check) ? x.check.filter(isObj).map(c => Object.assign(c, { t: text(c.t), done: !!c.done })) : [];
+    if ('ord' in x && typeof x.ord !== 'number') delete x.ord; if ('color' in x && !color(x.color)) delete x.color;
+    if ('ed' in x) { if (isObj(x.ed)) x.ed = { n: text(x.ed.n), c: color(x.ed.c), at: text(x.ed.at) }; else delete x.ed; }
+    return x;
+  },
+  p: v => { const x = plain(v); if (!isObj(x) || !(x.id = safeId(x.id))) return null; x.name = text(x.name); x.color = color(x.color, '#475569'); return x; },
+  c: v => { const x = plain(v); if (!isObj(x) || !(x.id = safeId(x.id))) return null; x.name = text(x.name); x.color = color(x.color, '#64748b'); flags(x, 'done'); if ('wip' in x && !((x.wip = x.wip | 0) > 0)) delete x.wip; return x; },
+  k: v => { const x = plain(v); if (!isObj(x) || !(x.id = safeId(x.id))) return null; x.task = safeId(x.task); for (const f of ['who', 'by', 'at', 'text']) x[f] = text(x[f]); x.c = color(x.c); return x; },
+  /** ustawienia projektu; niepoprawne pola pomijamy */
+  m: v => {
+    const o = isObj(v) ? v : {}, r = {}; if ('title' in o && typeof o.title !== 'object') r.title = text(o.title); if (day(o.start)) r.start = day(o.start);
+    if (Array.isArray(o.workdays)) { const w = [...new Set(o.workdays.filter(n => Number.isInteger(n) && n >= 0 && n <= 6))]; if (w.length) r.workdays = w; }
+    if (Array.isArray(o.holidays)) r.holidays = plain(o.holidays).filter(h => isObj(h) && day(h.d)).map(h => Object.assign(h, { d: day(h.d), n: text(h.n) }));
+    return r;
+  },
+};
+const items = (L, f) => uniqueIds((Array.isArray(L) ? L : []).map(f).filter(Boolean));
 KP.normalize = P => {
   if (!P || P.format !== KP.FORMAT || !Array.isArray(P.tasks)) throw new Error(t('To nie jest plik KapiPlanner.', 'This is not a KapiPlanner file.'));
-  const d = KP.newProject(); P = Object.assign(d, P, { view: Object.assign(d.view, P.view || {}) });
-  if (!Array.isArray(P.columns) || !P.columns.length) P.columns = d.columns; if (!Array.isArray(P.people)) P.people = []; if (!Array.isArray(P.comments)) P.comments = [];
+  const d = KP.newProject(); const keep = { title: d.title, start: d.start, workdays: d.workdays, holidays: d.holidays }, own = d.columns; const src = plain(P);
+  P = Object.assign(d, src, keep, CL.m(src), { format: KP.FORMAT, version: +src.version || KP.VERSION });
+  const v = isObj(src.view) ? src.view : {}; v.tab = oneOf(v.tab, ['gantt', 'kanban', 'cal'], 'gantt'); v.zoom = oneOf(v.zoom, ['day', 'week', 'month'], 'day'); v.crit = !!v.crit; flags(v, 'narrow');
+  if (!(Array.isArray(v.cal) && Number.isInteger(v.cal[0]) && Math.abs(v.cal[0]) < 1e4 && oneOf(v.cal[1], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], -1) >= 0)) delete v.cal; P.view = v;
+  if ('room' in P && !/^[\w-]{1,64}$/.test(text(P.room))) delete P.room;
+  P.columns = items(P.columns, CL.c); if (!P.columns.length) P.columns = own; P.people = items(P.people, CL.p); P.tasks = items(P.tasks, CL.t); P.comments = items(P.comments, CL.k);
   const ids = new Set(P.tasks.map(x => x.id)); const cols = new Set(P.columns.map(c => c.id)); const ppl = new Set(P.people.map(x => x.id));
-  P.tasks = P.tasks.filter(x => x && x.id && isFinite(KP.d2n(x.start))).map(x => Object.assign({ progress: 0, deps: [], who: [], tags: [], check: [], notes: '', prio: 'mid' }, x, { dur: Math.max(x.ms ? 0 : 1, x.dur | 0) }));
-  for (const x of P.tasks) { x.deps = (x.deps || []).filter(i => ids.has(i) && i !== x.id); x.who = (x.who || []).filter(i => ppl.has(i)); if (!cols.has(x.col)) x.col = P.columns[0].id; if (x.parent && !ids.has(x.parent)) delete x.parent; }
-  P.comments = P.comments.filter(c => c && c.id && ids.has(c.task));
+  for (const x of P.tasks) { x.deps = x.deps.filter(i => ids.has(i) && i !== x.id); x.who = x.who.filter(i => ppl.has(i)); if (!cols.has(x.col)) x.col = P.columns[0].id; if (x.parent && !ids.has(x.parent)) delete x.parent; }
+  P.comments = P.comments.filter(c => ids.has(c.task));
   return P;
 };
 
@@ -646,7 +710,7 @@ KP.hist = { undo: [], redo: [] };
 const snap = () => JSON.stringify(Object.assign({}, KP.P, { view: null }));
 KP.pushHist = () => { KP.hist.undo.push(snap()); if (KP.hist.undo.length > 120) KP.hist.undo.shift(); KP.hist.redo = []; };
 KP.clearHist = () => { KP.hist.undo = []; KP.hist.redo = []; };
-const restore = s => { const v = KP.P.view; KP.P = JSON.parse(s); KP.P.view = v; };
+const restore = s => { const v = KP.P.view; KP.P = KP.normalize(JSON.parse(s)); KP.P.view = v; };
 KP.undo = () => { if (!KP.hist.undo.length) return false; KP.hist.redo.push(snap()); restore(KP.hist.undo.pop()); return true; };
 KP.redo = () => { if (!KP.hist.redo.length) return false; KP.hist.undo.push(snap()); restore(KP.hist.redo.pop()); return true; };
 let lastKey = '', lastAt = 0;
@@ -751,7 +815,7 @@ KP.template = id => KP.TEMPLATES.find(x => x.id === id);
 /* KapiPlanner · wykres Gantta: geometria, rysowanie (ekran i eksport), przeciąganie pasków, zależności */
 'use strict';
 (function () {
-const { t, esc, $, F } = KP;
+const { t, esc, $, F, color } = KP;
 const G = KP.gantt = {};
 const RH = 34, HH = 54;
 const PX = { day: 32, week: 13, month: 4.6 };
@@ -759,7 +823,7 @@ const mix = (hex, w, k) => { const p = h => parseInt(String(h).replace('#', '').
 KP.mix = mix;
 const textOn = hex => { const v = parseInt(String(hex).replace('#', '').padEnd(6, '0').slice(0, 6), 16); return 0.299 * (v >> 16) + 0.587 * ((v >> 8) & 255) + 0.114 * (v & 255) > 160 ? '#1e293b' : '#ffffff'; };
 KP.textOn = textOn;
-KP.colorOf = tk => tk.color || (tk.who && tk.who[0] && KP.person(tk.who[0]) ? KP.person(tk.who[0]).color : '') || (KP.col(tk.col) && KP.col(tk.col).done ? '#16a34a' : '#3b82f6');
+KP.colorOf = tk => color(tk.color) || (tk.who && tk.who[0] && KP.person(tk.who[0]) ? color(KP.person(tk.who[0]).color) : '') || (KP.col(tk.col) && KP.col(tk.col).done ? '#16a34a' : '#3b82f6');
 
 /** geometria osi czasu */
 G.geo = (C, zoom = (KP.P.view || {}).zoom || 'day') => {
@@ -814,14 +878,14 @@ G.body = (rows, C, g, o = {}) => {
     const x1 = g.x(a.e + 1) - (a.dur === 0 ? g.px / 2 - 8 : 0), y1 = ia * RH + RH / 2, x2 = g.x(b.s) + (b.dur === 0 ? g.px / 2 - 8 : 0), y2 = ib * RH + RH / 2;
     const c = crit.has(d) && crit.has(r.tk.id) && !mono ? '#dc2626' : mono ? '#000' : '#64748b'; const on = o.selDep === d + '>' + r.tk.id;
     let p; if (x2 - x1 >= 16) p = `M${F(x1)} ${F(y1)}H${F(x1 + 8)}V${F(y2)}H${F(x2 - 1)}`; else { const ym = ib > ia ? ib * RH : (ib + 1) * RH; p = `M${F(x1)} ${F(y1)}H${F(x1 + 8)}V${F(ym)}H${F(x2 - 10)}V${F(y2)}H${F(x2 - 1)}`; }
-    deps += `<g class="g-dep${on ? ' on' : ''}" data-dep="${d}>${r.tk.id}"><path d="${p}" fill="none" stroke="transparent" stroke-width="10"/><path d="${p}" fill="none" stroke="${on ? '#ea580c' : c}" stroke-width="${on ? 2.4 : 1.5}" stroke-linejoin="round"/><path d="M${F(x2)} ${F(y2)}l-7 -4v8z" fill="${on ? '#ea580c' : c}"/></g>`;
+    deps += `<g class="g-dep${on ? ' on' : ''}" data-dep="${esc(d + '>' + r.tk.id)}"><path d="${p}" fill="none" stroke="transparent" stroke-width="10"/><path d="${p}" fill="none" stroke="${on ? '#ea580c' : c}" stroke-width="${on ? 2.4 : 1.5}" stroke-linejoin="round"/><path d="M${F(x2)} ${F(y2)}l-7 -4v8z" fill="${on ? '#ea580c' : c}"/></g>`;
   }
   // paski
   let bars = '';
   rows.forEach((r, i) => {
     const tk = r.tk, c = C.get(tk.id); const y = i * RH; const x1 = g.x(c.s), x2 = g.x(c.e + 1); const col = mono ? '#000000' : KP.colorOf(tk); const isC = crit.has(tk.id) && !mono;
-    let b = `<g class="g-bar${sel === tk.id ? ' sel' : ''}" data-bar="${tk.id}">`;
-    if (c.group) { const h = 9, yy = y + 11; b += `<path d="M${F(x1)} ${yy}H${F(x2)}V${yy + h}L${F(x2 - 7)} ${yy + h + 6}L${F(x2 - 14)} ${yy + h}H${F(x1 + 14)}L${F(x1 + 7)} ${yy + h + 6}L${F(x1)} ${yy + h}Z" fill="${mono ? '#fff' : tk.color || '#334155'}" stroke="${mono ? '#000' : 'none'}"/>${c.progress && !mono ? `<rect x="${F(x1)}" y="${yy}" width="${F((x2 - x1) * c.progress / 100)}" height="4" fill="#f59e0b"/>` : ''}`; }
+    let b = `<g class="g-bar${sel === tk.id ? ' sel' : ''}" data-bar="${esc(tk.id)}">`;
+    if (c.group) { const h = 9, yy = y + 11; b += `<path d="M${F(x1)} ${yy}H${F(x2)}V${yy + h}L${F(x2 - 7)} ${yy + h + 6}L${F(x2 - 14)} ${yy + h}H${F(x1 + 14)}L${F(x1 + 7)} ${yy + h + 6}L${F(x1)} ${yy + h}Z" fill="${mono ? '#fff' : color(tk.color, '#334155')}" stroke="${mono ? '#000' : 'none'}"/>${c.progress && !mono ? `<rect x="${F(x1)}" y="${yy}" width="${F((x2 - x1) * c.progress / 100)}" height="4" fill="#f59e0b"/>` : ''}`; }
     else if (c.dur === 0) { const cx = g.x(c.s) + g.px / 2, cy = y + RH / 2; b += `<path d="M${F(cx)} ${F(cy - 9)}L${F(cx + 9)} ${F(cy)}L${F(cx)} ${F(cy + 9)}L${F(cx - 9)} ${F(cy)}Z" fill="${mono ? '#fff' : tk.progress >= 100 ? '#16a34a' : '#7c3aed'}" stroke="${mono ? '#000' : isC ? '#dc2626' : '#ffffff'}" stroke-width="${isC || mono ? 2 : 1.5}"/>`; }
     else {
       const yy = y + 7, h = RH - 14, w = Math.max(4, x2 - x1 - 2), p = Math.max(0, Math.min(100, c.progress));
@@ -1009,7 +1073,7 @@ O.print = (title, svgs, o = {}) => {
 /* KapiPlanner · widoki: Gantt (interaktywny), Kanban (przeciąganie kart), Kalendarz; zaznaczanie, klawiatura */
 'use strict';
 (function () {
-const { t, esc, $, $$, F } = KP;
+const { t, esc, $, $$, F, color } = KP;
 const V = KP.views = { sel: null, selDep: null, filter: { q: '', who: '' } };
 const G = KP.gantt;
 const view = () => KP.P.view;
@@ -1023,10 +1087,10 @@ KP.render = () => {
   KP.ui && KP.ui.afterRender();
 };
 V.select = (id, keepScroll) => { V.sel = id; V.selDep = null; KP.render(); if (id && !keepScroll) V.reveal(id); };
-V.reveal = id => { if (view().tab !== 'gantt') { const el = $(`.kb-card[data-id="${id}"]`); el && el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); return; } const sc = $('#gScroll'); if (!sc) return; const rows = KP.rows(); const i = rows.findIndex(r => r.tk.id === id); if (i < 0) return; const y = G.HH + i * G.RH; if (y < sc.scrollTop + G.HH || y + G.RH > sc.scrollTop + sc.clientHeight) sc.scrollTop = y - sc.clientHeight / 2; const C = KP.calc(); const g = G.geo(C); const c = C.get(id); const x = g.x(c.s) + LW(); if (x < sc.scrollLeft + LW() || x > sc.scrollLeft + sc.clientWidth - 80) sc.scrollLeft = x - LW() - 60; };
+V.reveal = id => { if (view().tab !== 'gantt') { const el = $(`.kb-card[data-id="${CSS.escape(id)}"]`); el && el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); return; } const sc = $('#gScroll'); if (!sc) return; const rows = KP.rows(); const i = rows.findIndex(r => r.tk.id === id); if (i < 0) return; const y = G.HH + i * G.RH; if (y < sc.scrollTop + G.HH || y + G.RH > sc.scrollTop + sc.clientHeight) sc.scrollTop = y - sc.clientHeight / 2; const C = KP.calc(); const g = G.geo(C); const c = C.get(id); const x = g.x(c.s) + LW(); if (x < sc.scrollLeft + LW() || x > sc.scrollLeft + sc.clientWidth - 80) sc.scrollLeft = x - LW() - 60; };
 const match = tk => { const f = V.filter; if (f.who && !(tk.who || []).includes(f.who)) return false; if (f.q) { const q = f.q.toLowerCase(); if (!(tk.name.toLowerCase().includes(q) || (tk.notes || '').toLowerCase().includes(q) || (tk.tags || []).some(x => x.toLowerCase().includes(q)))) return false; } return true; };
 V.match = match;
-const avatars = (tk, max = 3) => { const L = (tk.who || []).map(KP.person).filter(Boolean); return L.slice(0, max).map(p => `<span class="av" style="background:${p.color}" title="${esc(p.name)}">${esc(initials(p.name))}</span>`).join('') + (L.length > max ? `<span class="av more">+${L.length - max}</span>` : ''); };
+const avatars = (tk, max = 3) => { const L = (tk.who || []).map(KP.person).filter(Boolean); return L.slice(0, max).map(p => `<span class="av" style="background:${color(p.color, '#475569')}" title="${esc(p.name)}">${esc(initials(p.name))}</span>`).join('') + (L.length > max ? `<span class="av more">+${L.length - max}</span>` : ''); };
 const initials = n => String(n || '?').split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
 KP.initials = initials; V.avatars = avatars;
 
@@ -1040,8 +1104,8 @@ function renderGantt() {
   const sc = $('#gScroll'); const keep = sc ? [sc.scrollLeft, sc.scrollTop] : null;
   const head = `<div class="g-corner" style="width:${lw}px"><span class="gc-n">#</span>${cols.map(([k, l, w]) => `<span style="width:${w}px" class="gc-${k}">${esc(l)}</span>`).join('')}</div>`;
   const rowsH = rows.map((r, i) => { const tk = r.tk, c = C.get(tk.id); const grp = c.group; const late = !grp && c.e < KP.todayN() && c.progress < 100 && !KP.col(tk.col).done;
-    const cells = { name: `<span class="gn" style="padding-left:${r.d * 16}px">${grp ? `<button class="caret" data-caret="${tk.id}">${tk.collapsed ? '▸' : '▾'}</button>` : c.dur === 0 ? '<span class="ms">◆</span>' : `<span class="dot" style="background:${KP.colorOf(tk)}"></span>`}<span class="gname${grp ? ' b' : ''}" title="${esc(tk.name)}">${esc(tk.name)}</span>${crit.has(tk.id) ? '<span class="crit" title="' + t('ścieżka krytyczna', 'critical path') + '">!</span>' : ''}</span>`, s: KP.fmtD(c.s), e: `<span class="${late ? 'late' : ''}">${KP.fmtD(c.e)}</span>`, dur: c.dur, p: `<span class="pbar"><i style="width:${c.progress}%"></i></span>${c.progress}`, who: avatars(tk, 2) };
-    return `<div class="g-row${V.sel === tk.id ? ' sel' : ''}${grp ? ' grp' : ''}${match(tk) ? '' : ' dim'}" data-id="${tk.id}" style="height:${G.RH}px"><span class="gc-n">${i + 1}</span>${cols.map(([k, , w]) => `<span style="width:${w}px" class="gc-${k}">${cells[k]}</span>`).join('')}</div>`; }).join('');
+    const cells = { name: `<span class="gn" style="padding-left:${r.d * 16}px">${grp ? `<button class="caret" data-caret="${esc(tk.id)}">${tk.collapsed ? '▸' : '▾'}</button>` : c.dur === 0 ? '<span class="ms">◆</span>' : `<span class="dot" style="background:${KP.colorOf(tk)}"></span>`}<span class="gname${grp ? ' b' : ''}" title="${esc(tk.name)}">${esc(tk.name)}</span>${crit.has(tk.id) ? '<span class="crit" title="' + t('ścieżka krytyczna', 'critical path') + '">!</span>' : ''}</span>`, s: KP.fmtD(c.s), e: `<span class="${late ? 'late' : ''}">${KP.fmtD(c.e)}</span>`, dur: c.dur, p: `<span class="pbar"><i style="width:${c.progress}%"></i></span>${c.progress}`, who: avatars(tk, 2) };
+    return `<div class="g-row${V.sel === tk.id ? ' sel' : ''}${grp ? ' grp' : ''}${match(tk) ? '' : ' dim'}" data-id="${esc(tk.id)}" style="height:${G.RH}px"><span class="gc-n">${i + 1}</span>${cols.map(([k, , w]) => `<span style="width:${w}px" class="gc-${k}">${cells[k]}</span>`).join('')}</div>`; }).join('');
   const empty = rows.length ? '' : `<div class="g-empty">${t('Brak zadań. Kliknij „＋ Zadanie” albo naciśnij Enter.', 'No tasks yet. Click “＋ Task” or press Enter.')}</div>`;
   el.innerHTML = `<div class="g-scroll" id="gScroll"><div class="g-grid" style="grid-template-columns:${lw}px ${g.W}px">${head}<svg class="g-head" width="${g.W}" height="${G.HH}" font-family="${esc(KP.FONT)}">${G.head(g)}</svg><div class="g-rows" style="width:${lw}px">${rowsH}<div class="g-add" data-add="1">＋ ${t('Dodaj zadanie', 'Add task')}</div></div><svg class="g-svg" id="gSvg" width="${g.W}" height="${Math.max(H, 40) + 40}" font-family="${esc(KP.FONT)}">${G.body(rows, C, g, { crit, sel: V.sel, selDep: V.selDep })}</svg></div>${empty}</div>`;
   const ns = $('#gScroll'); if (keep) { ns.scrollLeft = keep[0]; ns.scrollTop = keep[1]; } else if (!V._scrolled) { V._scrolled = true; const tx = g.x(KP.todayN()); ns.scrollLeft = Math.max(0, Math.min(tx - 200, g.x(Math.min(...[...C.values()].map(c => c.s), KP.todayN())) - 40)); }
@@ -1089,13 +1153,13 @@ function renderKanban() {
   el.innerHTML = `<div class="kb">${KP.P.columns.map(col => {
     const cards = leaves.filter(x => x.col === col.id).sort((a, b) => (a.ord ?? 1e9) - (b.ord ?? 1e9) || C.get(a.id).s - C.get(b.id).s);
     const over = col.wip && cards.length > col.wip;
-    return `<div class="kb-col${over ? ' over' : ''}" data-col="${col.id}" style="--cc:${col.color}"><div class="kb-h"><span class="kb-dot"></span><b class="kb-name" title="${t('Kliknij dwukrotnie, aby zmienić nazwę', 'Double-click to rename')}">${esc(col.name)}</b><span class="kb-cnt">${cards.length}${col.wip ? ' / ' + col.wip : ''}</span>${col.done ? '<span class="kb-done" title="' + t('Zadania tutaj mają 100%', 'Tasks here are 100%') + '">✔</span>' : ''}<button class="ib sm" data-colmenu="${col.id}">⋯</button></div>
-<div class="kb-list" data-list="${col.id}">${cards.map(tk => card(tk, C.get(tk.id), today, col)).join('')}</div><button class="kb-add" data-addto="${col.id}">＋ ${t('Dodaj kartę', 'Add card')}</button></div>`; }).join('')}<button class="kb-newcol" data-newcol="1">＋ ${t('Kolumna', 'Column')}</button></div>`;
+    return `<div class="kb-col${over ? ' over' : ''}" data-col="${esc(col.id)}" style="--cc:${color(col.color, '#64748b')}"><div class="kb-h"><span class="kb-dot"></span><b class="kb-name" title="${t('Kliknij dwukrotnie, aby zmienić nazwę', 'Double-click to rename')}">${esc(col.name)}</b><span class="kb-cnt">${cards.length}${col.wip ? ' / ' + (+col.wip || 0) : ''}</span>${col.done ? '<span class="kb-done" title="' + t('Zadania tutaj mają 100%', 'Tasks here are 100%') + '">✔</span>' : ''}<button class="ib sm" data-colmenu="${esc(col.id)}">⋯</button></div>
+<div class="kb-list" data-list="${esc(col.id)}">${cards.map(tk => card(tk, C.get(tk.id), today, col)).join('')}</div><button class="kb-add" data-addto="${esc(col.id)}">＋ ${t('Dodaj kartę', 'Add card')}</button></div>`; }).join('')}<button class="kb-newcol" data-newcol="1">＋ ${t('Kolumna', 'Column')}</button></div>`;
 }
 function card(tk, c, today, col) {
   const late = c.e < today && !col.done && c.progress < 100; const soon = !late && !col.done && c.e - today <= 2;
   const ck = tk.check || []; const ckd = ck.filter(x => x.done).length; const par = tk.parent && KP.task(tk.parent);
-  return `<div class="kb-card${V.sel === tk.id ? ' sel' : ''}" data-id="${tk.id}" style="--tc:${KP.colorOf(tk)}">${par ? `<div class="kb-par">${esc(par.name)}</div>` : ''}<div class="kb-t">${tk.ms ? '◆ ' : ''}${esc(tk.name)}</div>${(tk.tags || []).length ? `<div class="kb-tags">${tk.tags.map(x => `<span>${esc(x)}</span>`).join('')}</div>` : ''}${c.progress > 0 && c.progress < 100 ? `<div class="kb-prog"><i style="width:${c.progress}%"></i></div>` : ''}<div class="kb-meta"><span class="kb-date${late ? ' late' : soon ? ' soon' : ''}" title="${t('Termin', 'Due')}">📅 ${KP.fmtShort(c.e)}</span>${ck.length ? `<span class="${ckd === ck.length ? 'ok' : ''}">☑ ${ckd}/${ck.length}</span>` : ''}${(tk.deps || []).length ? `<span title="${t('Czeka na', 'Waits for')}: ${esc(tk.deps.map(d => (KP.task(d) || {}).name).join(', '))}">🔗 ${tk.deps.length}</span>` : ''}${tk.notes ? '<span>📝</span>' : ''}${tk.prio === 'high' ? `<span class="prio" title="${t('Wysoki priorytet', 'High priority')}">🔥</span>` : tk.prio === 'low' ? '<span class="prio low">⬇</span>' : ''}<span class="kb-av">${avatars(tk)}</span></div></div>`;
+  return `<div class="kb-card${V.sel === tk.id ? ' sel' : ''}" data-id="${esc(tk.id)}" style="--tc:${KP.colorOf(tk)}">${par ? `<div class="kb-par">${esc(par.name)}</div>` : ''}<div class="kb-t">${tk.ms ? '◆ ' : ''}${esc(tk.name)}</div>${(tk.tags || []).length ? `<div class="kb-tags">${tk.tags.map(x => `<span>${esc(x)}</span>`).join('')}</div>` : ''}${c.progress > 0 && c.progress < 100 ? `<div class="kb-prog"><i style="width:${c.progress}%"></i></div>` : ''}<div class="kb-meta"><span class="kb-date${late ? ' late' : soon ? ' soon' : ''}" title="${t('Termin', 'Due')}">📅 ${KP.fmtShort(c.e)}</span>${ck.length ? `<span class="${ckd === ck.length ? 'ok' : ''}">☑ ${ckd}/${ck.length}</span>` : ''}${(tk.deps || []).length ? `<span title="${t('Czeka na', 'Waits for')}: ${esc(tk.deps.map(d => (KP.task(d) || {}).name).join(', '))}">🔗 ${tk.deps.length}</span>` : ''}${tk.notes ? '<span>📝</span>' : ''}${tk.prio === 'high' ? `<span class="prio" title="${t('Wysoki priorytet', 'High priority')}">🔥</span>` : tk.prio === 'low' ? '<span class="prio low">⬇</span>' : ''}<span class="kb-av">${avatars(tk)}</span></div></div>`;
 }
 /* --- przeciąganie kart --- */
 let K = null;
@@ -1121,14 +1185,14 @@ function kbUp() {
 
 /* ======================= KALENDARZ ======================= */
 function renderCal() {
-  const el = $('#viewCal'); const v = view(); if (!v.cal) { const [y, m] = KP.ymd(KP.todayN()); v.cal = [y, m]; } const [y, m] = v.cal;
+  const el = $('#viewCal'); const v = view(); if (!v.cal) { const [y, m] = KP.ymd(KP.todayN()); v.cal = [y, m]; } const [y, m] = v.cal.map(Number);
   const first = Math.round(Date.UTC(y, m, 1) / 864e5); const start = first - KP.dow(first); const C = KP.calc(); const today = KP.todayN();
   const leaves = KP.P.tasks.filter(x => !KP.isGroup(x) && match(x)).sort((a, b) => C.get(a.id).s - C.get(b.id).s);
   let cells = '';
   for (let i = 0; i < 42; i++) {
     const d = start + i; const [, mm, dd] = KP.ymd(d); const out = mm !== m; const we = !KP.isWork(d); const hol = KP.holidayName(d);
     const list = leaves.filter(x => { const c = C.get(x.id); return c.s <= d && c.e >= d && (KP.isWork(d) || c.dur === 0); });
-    cells += `<div class="cal-d${out ? ' out' : ''}${we ? ' we' : ''}${d === today ? ' today' : ''}"><div class="cal-n">${dd}${hol ? `<span class="cal-hol" title="${esc(hol)}">${esc(hol)}</span>` : ''}</div>${list.slice(0, 4).map(x => { const c = C.get(x.id); const st = c.s === d || KP.dow(d) === 0; return `<div class="cal-t${V.sel === x.id ? ' sel' : ''}${c.e === d ? ' end' : ''}${st ? ' st' : ''}" data-id="${x.id}" style="--tc:${KP.colorOf(x)}" title="${esc(x.name)} · ${KP.fmtD(c.s)}–${KP.fmtD(c.e)}">${st ? (x.ms ? '◆ ' : '') + esc(x.name) : '&nbsp;'}</div>`; }).join('')}${list.length > 4 ? `<div class="cal-more">+${list.length - 4}</div>` : ''}</div>`;
+    cells += `<div class="cal-d${out ? ' out' : ''}${we ? ' we' : ''}${d === today ? ' today' : ''}"><div class="cal-n">${dd}${hol ? `<span class="cal-hol" title="${esc(hol)}">${esc(hol)}</span>` : ''}</div>${list.slice(0, 4).map(x => { const c = C.get(x.id); const st = c.s === d || KP.dow(d) === 0; return `<div class="cal-t${V.sel === x.id ? ' sel' : ''}${c.e === d ? ' end' : ''}${st ? ' st' : ''}" data-id="${esc(x.id)}" style="--tc:${KP.colorOf(x)}" title="${esc(x.name)} · ${KP.fmtD(c.s)}–${KP.fmtD(c.e)}">${st ? (x.ms ? '◆ ' : '') + esc(x.name) : '&nbsp;'}</div>`; }).join('')}${list.length > 4 ? `<div class="cal-more">+${list.length - 4}</div>` : ''}</div>`;
   }
   el.innerHTML = `<div class="cal"><div class="cal-top"><button class="btn sm" data-cal="-1">◀</button><b>${KP.MONF()[m]} ${y}</b><button class="btn sm" data-cal="1">▶</button><button class="btn sm" data-cal="0">${t('Dziś', 'Today')}</button></div><div class="cal-g">${KP.DOWS().map(x => `<div class="cal-h">${x}</div>`).join('')}${cells}</div></div>`;
 }
@@ -1164,7 +1228,7 @@ V.init = () => {
    GanttProject, iCalendar, Markdown, HTML; import z Trello, MS Project, GanttProject, CSV; druk */
 'use strict';
 (function () {
-const { t, esc, xesc, download, safeName, readFileAs, makeZip } = KP;
+const { t, esc, xesc, color, download, safeName, readFileAs, makeZip } = KP;
 const IO = KP.io = {};
 const O = () => KP.office;
 const leafs = () => KP.P.tasks.filter(x => !KP.isGroup(x));
@@ -1187,7 +1251,7 @@ IO.kanbanSVG = (o = {}) => {
       let yy = y + 20 + lines.length * 17;
       if ((tk.tags || []).length) { let tx = x + 20; for (const tg of tk.tags) { const w = KP.measure(tg, 10.5) + 12; s += `<rect x="${tx}" y="${yy - 6}" width="${w}" height="15" rx="7.5" fill="${mono ? '#fff' : '#f1f5f9'}" stroke="${mono ? '#000' : 'none'}"/><text x="${tx + 6}" y="${yy + 5}" font-size="10.5" fill="${mono ? '#000' : '#475569'}">${esc(tg)}</text>`; tx += w + 4; } yy += 18; }
       s += `<text x="${x + 20}" y="${yy + 8}" font-size="11" fill="${mono ? '#000' : late ? '#dc2626' : '#64748b'}" font-weight="${late ? 700 : 400}">📅 ${KP.fmtShort(c.e)}${c.progress && c.progress < 100 ? ` · ${c.progress}%` : ''}${tk.prio === 'high' ? ' · 🔥' : ''}</text>`;
-      let ax = x + CW - 22; for (const p of (tk.who || []).map(KP.person).filter(Boolean).slice(0, 3)) { s += `<circle cx="${ax}" cy="${yy + 4}" r="9" fill="${mono ? '#fff' : p.color}" stroke="${mono ? '#000' : '#fff'}" stroke-width="1.5"/><text x="${ax}" y="${yy + 7.5}" font-size="8.5" font-weight="700" text-anchor="middle" fill="${mono ? '#000' : '#fff'}">${esc(KP.initials(p.name))}</text>`; ax -= 16; }
+      let ax = x + CW - 22; for (const p of (tk.who || []).map(KP.person).filter(Boolean).slice(0, 3)) { s += `<circle cx="${ax}" cy="${yy + 4}" r="9" fill="${mono ? '#fff' : color(p.color, '#475569')}" stroke="${mono ? '#000' : '#fff'}" stroke-width="1.5"/><text x="${ax}" y="${yy + 7.5}" font-size="8.5" font-weight="700" text-anchor="middle" fill="${mono ? '#000' : '#fff'}">${esc(KP.initials(p.name))}</text>`; ax -= 16; }
       y += h + 8;
     }
     maxH = Math.max(maxH, y - pad - titleH);
@@ -1195,7 +1259,7 @@ IO.kanbanSVG = (o = {}) => {
   });
   const H = Math.max(160, maxH + 14); const W = pad * 2 + cols.length * (CW + GAP) - GAP; const TH = H + pad * 2 + titleH;
   let svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${TH}" viewBox="0 0 ${W} ${TH}" font-family="${esc(KP.FONT)}"><rect width="${W}" height="${TH}" fill="#ffffff"/>${o.title ? `<text x="${pad}" y="${pad + 18}" font-size="19" font-weight="700" fill="${mono ? '#000' : '#1e293b'}">${esc(o.title)}</text>` : ''}`;
-  for (const { x, col, cards, s } of out) svg += `<rect x="${x}" y="${pad + titleH}" width="${CW}" height="${H}" rx="12" fill="${mono ? '#fff' : '#f1f5f9'}" stroke="${mono ? '#000' : 'none'}"/><rect x="${x}" y="${pad + titleH}" width="${CW}" height="5" rx="2" fill="${mono ? '#000' : col.color}"/><text x="${x + 14}" y="${pad + titleH + 27}" font-size="14" font-weight="800" fill="${mono ? '#000' : '#1e293b'}">${esc(col.name)} <tspan font-weight="400" fill="${mono ? '#000' : '#64748b'}">· ${cards.length}</tspan></text>` + s;
+  for (const { x, col, cards, s } of out) svg += `<rect x="${x}" y="${pad + titleH}" width="${CW}" height="${H}" rx="12" fill="${mono ? '#fff' : '#f1f5f9'}" stroke="${mono ? '#000' : 'none'}"/><rect x="${x}" y="${pad + titleH}" width="${CW}" height="5" rx="2" fill="${mono ? '#000' : color(col.color, '#64748b')}"/><text x="${x + 14}" y="${pad + titleH + 27}" font-size="14" font-weight="800" fill="${mono ? '#000' : '#1e293b'}">${esc(col.name)} <tspan font-weight="400" fill="${mono ? '#000' : '#64748b'}">· ${cards.length}</tspan></text>` + s;
   return svg + '</svg>';
 };
 IO.svgOf = (view, o = {}) => { o = Object.assign({}, o, { title: o.title === true ? KP.P.title : o.title || '' }); return view === 'kanban' ? IO.kanbanSVG(o) : KP.gantt.svg(o); };
@@ -1211,7 +1275,8 @@ IO.tableRows = () => {
 /* ============ CSV ============ */
 const CSVH = () => [t('Nr', 'No'), t('Zadanie', 'Task'), 'Start', t('Koniec', 'End'), t('Dni robocze', 'Workdays'), t('Postęp %', 'Progress %'), 'Status', t('Osoby', 'People'), t('Priorytet', 'Priority'), t('Poprzedniki', 'Predecessors'), t('Nadrzędne', 'Parent'), t('Kamień milowy', 'Milestone'), t('Tagi', 'Tags'), t('Notatki', 'Notes')];
 IO.toCSV = () => {
-  const q = v => { const s = String(v == null ? '' : v); return /[;"\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  const q = v => { let s = String(v == null ? '' : v); if (typeof v === 'string' && /^[=+\-@\t\r]/.test(s)) s = "'" + s; // tekst ma zostać tekstem, nie formułą arkusza
+    return /[;"\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
   const R = IO.tableRows(); const num = new Map(R.map(r => [r.tk.id, r.n]));
   return '\uFEFF' + [CSVH()].concat(R.map(r => [r.n, r.name, KP.n2d(r.s), KP.n2d(r.e), r.dur, r.p, r.status, r.who, r.prio, r.deps, r.tk.parent ? num.get(r.tk.parent) : '', r.ms ? t('tak', 'yes') : '', r.tags, r.notes])).map(row => row.map(q).join(';')).join('\r\n') + '\r\n';
 };
@@ -1232,7 +1297,7 @@ IO.fromCSV = txt => {
   try {
     const S0 = KP.d2n(P.start); const later = [];
     rows.slice(1).forEach((r, i) => {
-      const g = k => (ix[k] >= 0 ? (r[ix[k]] || '').trim() : ''); if (!g('name')) return;
+      const g = k => (ix[k] >= 0 ? (r[ix[k]] || '').trim().replace(/^'(?=[=+\-@\t\r])/, '') : ''); if (!g('name')) return;
       let s = parseDate(g('s')); const e = parseDate(g('e')); if (!isFinite(s)) s = S0;
       const ms = /^(tak|yes|1|true|x)$/i.test(g('ms')); let dur = parseInt(g('dur'), 10); if (!(dur >= 0)) dur = isFinite(e) ? Math.max(1, KP.workBetween(s, e)) : 1;
       const tk = KP.newTask(g('name'), s, ms ? 0 : Math.max(1, dur)); if (ms) tk.ms = true;
@@ -1280,7 +1345,7 @@ IO.toXLSX = () => {
 /* ============ MS Project XML (MSPDI) – też ProjectLibre, GanttProject ============ */
 IO.toMSP = () => {
   const R = IO.tableRows(); const uid = new Map(R.map((r, i) => [r.tk.id, i + 1])); const dt = (n, h) => `${KP.n2d(n)}T${h}:00:00`;
-  const tasks = R.map((r, i) => `<Task><UID>${i + 1}</UID><ID>${i + 1}</ID><Name>${xesc(r.name)}</Name><Type>1</Type><IsNull>0</IsNull><Start>${dt(r.s, '08')}</Start><Finish>${dt(r.e, r.ms ? '08' : '16')}</Finish><Duration>PT${r.dur * 8}H0M0S</Duration><DurationFormat>7</DurationFormat><PercentComplete>${r.p}</PercentComplete><OutlineLevel>${r.d + 1}</OutlineLevel><Summary>${r.group ? 1 : 0}</Summary><Milestone>${r.ms ? 1 : 0}</Milestone><Priority>${{ low: 300, mid: 500, high: 800 }[r.tk.prio || 'mid']}</Priority>${r.notes ? `<Notes>${xesc(r.notes)}</Notes>` : ''}${(r.tk.deps || []).filter(d => uid.has(d)).map(d => `<PredecessorLink><PredecessorUID>${uid.get(d)}</PredecessorUID><Type>1</Type></PredecessorLink>`).join('')}</Task>`).join('');
+  const tasks = R.map((r, i) => `<Task><UID>${i + 1}</UID><ID>${i + 1}</ID><Name>${xesc(r.name)}</Name><Type>1</Type><IsNull>0</IsNull><Start>${dt(r.s, '08')}</Start><Finish>${dt(r.e, r.ms ? '08' : '16')}</Finish><Duration>PT${r.dur * 8}H0M0S</Duration><DurationFormat>7</DurationFormat><PercentComplete>${r.p}</PercentComplete><OutlineLevel>${r.d + 1}</OutlineLevel><Summary>${r.group ? 1 : 0}</Summary><Milestone>${r.ms ? 1 : 0}</Milestone><Priority>${{ low: 300, mid: 500, high: 800 }[r.tk.prio] || 500}</Priority>${r.notes ? `<Notes>${xesc(r.notes)}</Notes>` : ''}${(r.tk.deps || []).filter(d => uid.has(d)).map(d => `<PredecessorLink><PredecessorUID>${uid.get(d)}</PredecessorUID><Type>1</Type></PredecessorLink>`).join('')}</Task>`).join('');
   const res = KP.P.people.map((p, i) => `<Resource><UID>${i + 1}</UID><ID>${i + 1}</ID><Name>${xesc(p.name)}</Name><Type>1</Type></Resource>`).join('');
   let a = 0; const asg = R.flatMap(r => (r.tk.who || []).map(w => `<Assignment><UID>${++a}</UID><TaskUID>${uid.get(r.tk.id)}</TaskUID><ResourceUID>${KP.P.people.findIndex(p => p.id === w) + 1}</ResourceUID><Units>1</Units></Assignment>`)).join('');
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Project xmlns="http://schemas.microsoft.com/project"><SaveVersion>14</SaveVersion><Name>${xesc(KP.P.title)}</Name><Title>${xesc(KP.P.title)}</Title><Author>KapiPlanner</Author><StartDate>${dt(KP.d2n(KP.P.start), '08')}</StartDate><MinutesPerDay>480</MinutesPerDay><MinutesPerWeek>2400</MinutesPerWeek><DaysPerMonth>20</DaysPerMonth><Tasks><Task><UID>0</UID><ID>0</ID><Name>${xesc(KP.P.title)}</Name><OutlineLevel>0</OutlineLevel><Summary>1</Summary></Task>${tasks}</Tasks><Resources>${res}</Resources><Assignments>${asg}</Assignments></Project>\n`;
@@ -1310,9 +1375,9 @@ IO.fromMSP = src => {
 /* ============ GanttProject (.gan) ============ */
 IO.toGan = () => {
   const C = KP.calc(); const num = new Map(KP.P.tasks.map((x, i) => [x.id, i + 1]));
-  const rec = pid => KP.P.tasks.filter(x => (x.parent || '') === pid).map(x => { const c = C.get(x.id); const succ = KP.P.tasks.filter(y => (y.deps || []).includes(x.id)); return `<task id="${num.get(x.id)}" name="${xesc(x.name)}" color="${KP.colorOf(x)}" meeting="${c.dur === 0}" start="${KP.n2d(c.s)}" duration="${c.dur}" complete="${c.progress}" expand="${!x.collapsed}">${x.notes ? `<notes><![CDATA[${x.notes}]]></notes>` : ''}${succ.map(y => `<depend id="${num.get(y.id)}" type="2" difference="0" hardness="Strong"/>`).join('')}${rec(x.id)}</task>`; }).join('');
+  const rec = pid => KP.P.tasks.filter(x => (x.parent || '') === pid).map(x => { const c = C.get(x.id); const succ = KP.P.tasks.filter(y => (y.deps || []).includes(x.id)); return `<task id="${num.get(x.id)}" name="${xesc(x.name)}" color="${xesc(KP.colorOf(x))}" meeting="${c.dur === 0}" start="${KP.n2d(c.s)}" duration="${c.dur}" complete="${c.progress}" expand="${!x.collapsed}">${x.notes ? `<notes><![CDATA[${String(x.notes).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').replace(/]]>/g, ']]]]><![CDATA[>')}]]></notes>` : ''}${succ.map(y => `<depend id="${num.get(y.id)}" type="2" difference="0" hardness="Strong"/>`).join('')}${rec(x.id)}</task>`; }).join('');
   let a = 0; void a;
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<project name="${xesc(KP.P.title)}" company="" webLink="" view-date="${KP.P.start}" view-index="0" gantt-divider-location="300" resource-divider-location="300" version="3.2" locale="${KP.lang}"><tasks empty-milestones="true">${rec('')}</tasks><resources>${KP.P.people.map((p, i) => `<resource id="${i}" name="${xesc(p.name)}" function="Default:0" contacts="" phone=""/>`).join('')}</resources><allocations>${KP.P.tasks.flatMap(x => (x.who || []).map(w => `<allocation task-id="${num.get(x.id)}" resource-id="${KP.P.people.findIndex(p => p.id === w)}" function="Default:0" responsible="true" load="100.0"/>`)).join('')}</allocations></project>\n`;
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<project name="${xesc(KP.P.title)}" company="" webLink="" view-date="${xesc(KP.P.start)}" view-index="0" gantt-divider-location="300" resource-divider-location="300" version="3.2" locale="${xesc(KP.lang)}"><tasks empty-milestones="true">${rec('')}</tasks><resources>${KP.P.people.map((p, i) => `<resource id="${i}" name="${xesc(p.name)}" function="Default:0" contacts="" phone=""/>`).join('')}</resources><allocations>${KP.P.tasks.flatMap(x => (x.who || []).map(w => `<allocation task-id="${num.get(x.id)}" resource-id="${KP.P.people.findIndex(p => p.id === w)}" function="Default:0" responsible="true" load="100.0"/>`)).join('')}</allocations></project>\n`;
 };
 IO.fromGan = src => {
   const d = xml(src); const P = KP.newProject(); const keep = KP.P; KP.P = P;
@@ -1351,23 +1416,25 @@ IO.fromTrello = J => {
 
 /* ============ iCalendar ============ */
 IO.toICS = () => {
-  const C = KP.calc(); const fold = l => { const o = []; while (l.length > 73) { o.push(l.slice(0, 73)); l = ' ' + l.slice(73); } o.push(l); return o.join('\r\n'); }; const e = s => String(s || '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n');
+  const C = KP.calc(); const fold = l => { const o = []; while (l.length > 73) { o.push(l.slice(0, 73)); l = ' ' + l.slice(73); } o.push(l); return o.join('\r\n'); }; const e = s => String(s || '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r\n?|\n/g, '\\n').replace(/[\u0000-\u001f]/g, '');
   const d = n => KP.n2d(n).replace(/-/g, ''); const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
-  const ev = leafs().map(tk => { const c = C.get(tk.id); return ['BEGIN:VEVENT', `UID:${tk.id}@kapiplanner`, `DTSTAMP:${stamp}`, `DTSTART;VALUE=DATE:${d(c.s)}`, `DTEND;VALUE=DATE:${d(c.e + 1)}`, `SUMMARY:${e((c.dur === 0 ? '◆ ' : '') + tk.name)}`, `DESCRIPTION:${e(`${t('Postęp', 'Progress')}: ${c.progress}%. ${t('Status', 'Status')}: ${statusOf(tk)}.${whoOf(tk) ? ' ' + t('Osoby', 'People') + ': ' + whoOf(tk) + '.' : ''}${tk.notes ? '\n' + tk.notes : ''}`)}`, `CATEGORIES:${e(KP.P.title)}`, 'END:VEVENT'].map(fold).join('\r\n'); });
+  const ev = leafs().map(tk => { const c = C.get(tk.id); return ['BEGIN:VEVENT', `UID:${e(tk.id)}@kapiplanner`, `DTSTAMP:${stamp}`, `DTSTART;VALUE=DATE:${d(c.s)}`, `DTEND;VALUE=DATE:${d(c.e + 1)}`, `SUMMARY:${e((c.dur === 0 ? '◆ ' : '') + tk.name)}`, `DESCRIPTION:${e(`${t('Postęp', 'Progress')}: ${c.progress}%. ${t('Status', 'Status')}: ${statusOf(tk)}.${whoOf(tk) ? ' ' + t('Osoby', 'People') + ': ' + whoOf(tk) + '.' : ''}${tk.notes ? '\n' + tk.notes : ''}`)}`, `CATEGORIES:${e(KP.P.title)}`, 'END:VEVENT'].map(fold).join('\r\n'); });
   return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//CappySoft.pl//KapiPlanner//PL', 'CALSCALE:GREGORIAN', fold(`X-WR-CALNAME:${e(KP.P.title)}`), ...ev, 'END:VCALENDAR'].join('\r\n') + '\r\n';
 };
 
 /* ============ Markdown i HTML ============ */
+/** tekst w Markdown: bez znaczników HTML i przypadkowych odnośników */
+const md = s => String(s == null ? '' : s).replace(/</g, '&lt;').replace(/\]\(/g, ']\\(').replace(/\s*[\r\n]+\s*/g, ' ');
 IO.toMarkdown = () => {
-  const s = KP.stats(); const R = IO.tableRows(); const L = [`# ${KP.P.title}`, '', `${t('Termin', 'Dates')}: ${KP.fmtD(s.s)} – ${KP.fmtD(s.e)} (${s.days} ${t('dni roboczych', 'workdays')}) · ${t('postęp', 'progress')}: **${s.pct}%** · ${t('zadania', 'tasks')}: ${s.done}/${s.n}${s.late ? ` · ⚠️ ${t('po terminie', 'overdue')}: ${s.late}` : ''}`, '', `## ${t('Harmonogram', 'Schedule')}`, '', `| # | ${t('Zadanie', 'Task')} | Start | ${t('Koniec', 'End')} | ${t('Dni', 'Days')} | % | ${t('Osoby', 'People')} |`, '|---:|---|---|---|---:|---:|---|'];
-  R.forEach(r => L.push(`| ${r.n} | ${'&nbsp;&nbsp;'.repeat(r.d)}${r.group ? '**' + r.name + '**' : (r.ms ? '◆ ' : '') + r.name} | ${KP.fmtD(r.s)} | ${KP.fmtD(r.e)} | ${r.dur} | ${r.p} | ${r.who} |`));
+  const s = KP.stats(); const R = IO.tableRows(); const L = [`# ${md(KP.P.title)}`, '', `${t('Termin', 'Dates')}: ${KP.fmtD(s.s)} – ${KP.fmtD(s.e)} (${s.days} ${t('dni roboczych', 'workdays')}) · ${t('postęp', 'progress')}: **${s.pct}%** · ${t('zadania', 'tasks')}: ${s.done}/${s.n}${s.late ? ` · ⚠️ ${t('po terminie', 'overdue')}: ${s.late}` : ''}`, '', `## ${t('Harmonogram', 'Schedule')}`, '', `| # | ${t('Zadanie', 'Task')} | Start | ${t('Koniec', 'End')} | ${t('Dni', 'Days')} | % | ${t('Osoby', 'People')} |`, '|---:|---|---|---|---:|---:|---|'];
+  R.forEach(r => L.push(`| ${r.n} | ${'&nbsp;&nbsp;'.repeat(r.d)}${r.group ? '**' + md(r.name) + '**' : (r.ms ? '◆ ' : '') + md(r.name)} | ${KP.fmtD(r.s)} | ${KP.fmtD(r.e)} | ${r.dur} | ${r.p} | ${md(r.who)} |`));
   L.push('', `## Kanban`);
-  for (const col of KP.P.columns) { const cards = leafs().filter(x => x.col === col.id); L.push('', `### ${col.name} (${cards.length})`, ''); cards.forEach(x => { L.push(`- [${col.done ? 'x' : ' '}] ${x.name}${whoOf(x) ? ` — ${whoOf(x)}` : ''}`); (x.check || []).forEach(c => L.push(`  - [${c.done ? 'x' : ' '}] ${c.t}`)); }); }
+  for (const col of KP.P.columns) { const cards = leafs().filter(x => x.col === col.id); L.push('', `### ${md(col.name)} (${cards.length})`, ''); cards.forEach(x => { L.push(`- [${col.done ? 'x' : ' '}] ${md(x.name)}${whoOf(x) ? ` — ${md(whoOf(x))}` : ''}`); (x.check || []).forEach(c => L.push(`  - [${c.done ? 'x' : ' '}] ${md(c.t)}`)); }); }
   return L.join('\n') + '\n';
 };
 IO.toHtml = () => {
   const s = KP.stats(); const R = IO.tableRows();
-  return `<!DOCTYPE html><html lang="${KP.lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(KP.P.title)}</title><style>body{margin:0;font-family:"Segoe UI",Arial,sans-serif;background:#fff7ed;color:#1e293b}header{padding:14px 20px;background:linear-gradient(100deg,#7c2d12,#ea580c 55%,#f59e0b);color:#fff}h1{margin:0;font-size:20px}main{padding:16px 20px}section{background:#fff;border-radius:14px;box-shadow:0 4px 18px rgba(0,0,0,.07);padding:14px 16px;margin-bottom:16px}.sc{overflow:auto}.sc svg{display:block}.stats{display:flex;gap:14px;flex-wrap:wrap}.stats div{background:#fff7ed;border-radius:10px;padding:8px 14px}.stats b{font-size:20px;display:block}table{border-collapse:collapse;width:100%;font-size:14px}th,td{border-bottom:1px solid #e2e8f0;padding:6px 8px;text-align:left}th{background:#ffedd5}footer{text-align:center;color:#94a3b8;font-size:12px;padding:10px}</style></head><body><header><h1>📅 ${esc(KP.P.title)}</h1></header><main><section class="stats"><div><b>${s.pct}%</b>${t('postęp', 'progress')}</div><div><b>${s.done}/${s.n}</b>${t('zadania gotowe', 'tasks done')}</div><div><b>${KP.fmtD(s.e)}</b>${t('koniec projektu', 'project end')}</div><div><b>${s.late}</b>${t('po terminie', 'overdue')}</div></section><section><h2>Gantt</h2><div class="sc">${KP.gantt.svg({})}</div></section><section><h2>Kanban</h2><div class="sc">${IO.kanbanSVG({})}</div></section><section><h2>${t('Zadania', 'Tasks')}</h2><table><tr><th>#</th><th>${t('Zadanie', 'Task')}</th><th>Start</th><th>${t('Koniec', 'End')}</th><th>%</th><th>Status</th><th>${t('Osoby', 'People')}</th></tr>${R.map(r => `<tr><td>${r.n}</td><td style="padding-left:${8 + r.d * 16}px">${r.group ? '<b>' + esc(r.name) + '</b>' : esc(r.name)}</td><td>${KP.fmtD(r.s)}</td><td>${KP.fmtD(r.e)}</td><td>${r.p}%</td><td>${esc(r.status)}</td><td>${esc(r.who)}</td></tr>`).join('')}</table></section></main><footer>KapiPlanner · © 2026 <a href="https://cappysoft.pl">CappySoft.pl</a></footer></body></html>`;
+  return `<!DOCTYPE html><html lang="${esc(KP.lang)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(KP.P.title)}</title><style>body{margin:0;font-family:"Segoe UI",Arial,sans-serif;background:#fff7ed;color:#1e293b}header{padding:14px 20px;background:linear-gradient(100deg,#7c2d12,#ea580c 55%,#f59e0b);color:#fff}h1{margin:0;font-size:20px}main{padding:16px 20px}section{background:#fff;border-radius:14px;box-shadow:0 4px 18px rgba(0,0,0,.07);padding:14px 16px;margin-bottom:16px}.sc{overflow:auto}.sc svg{display:block}.stats{display:flex;gap:14px;flex-wrap:wrap}.stats div{background:#fff7ed;border-radius:10px;padding:8px 14px}.stats b{font-size:20px;display:block}table{border-collapse:collapse;width:100%;font-size:14px}th,td{border-bottom:1px solid #e2e8f0;padding:6px 8px;text-align:left}th{background:#ffedd5}footer{text-align:center;color:#94a3b8;font-size:12px;padding:10px}</style></head><body><header><h1>📅 ${esc(KP.P.title)}</h1></header><main><section class="stats"><div><b>${s.pct}%</b>${t('postęp', 'progress')}</div><div><b>${s.done}/${s.n}</b>${t('zadania gotowe', 'tasks done')}</div><div><b>${KP.fmtD(s.e)}</b>${t('koniec projektu', 'project end')}</div><div><b>${s.late}</b>${t('po terminie', 'overdue')}</div></section><section><h2>Gantt</h2><div class="sc">${KP.gantt.svg({})}</div></section><section><h2>Kanban</h2><div class="sc">${IO.kanbanSVG({})}</div></section><section><h2>${t('Zadania', 'Tasks')}</h2><table><tr><th>#</th><th>${t('Zadanie', 'Task')}</th><th>Start</th><th>${t('Koniec', 'End')}</th><th>%</th><th>Status</th><th>${t('Osoby', 'People')}</th></tr>${R.map(r => `<tr><td>${r.n}</td><td style="padding-left:${8 + r.d * 16}px">${r.group ? '<b>' + esc(r.name) + '</b>' : esc(r.name)}</td><td>${KP.fmtD(r.s)}</td><td>${KP.fmtD(r.e)}</td><td>${r.p}%</td><td>${esc(r.status)}</td><td>${esc(r.who)}</td></tr>`).join('')}</table></section></main><footer>KapiPlanner · © 2026 <a href="https://cappysoft.pl">CappySoft.pl</a></footer></body></html>`;
 };
 
 /* ============ Word i PowerPoint ============ */
@@ -1445,7 +1512,7 @@ IO.print = (o = {}) => {
    połączenie bezpośrednie) służą publiczne brokery MQTT – widzą tylko zaszyfrowane wiadomości i niczego nie zapisują. */
 'use strict';
 (function () {
-const { t, esc, $ } = KP;
+const { t, esc, $, color } = KP;
 const CO = KP.collab = { room: null, peers: new Map(), forceRelay: false, brokers: ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt'], bc: true };
 
 /* ============ tożsamość na tym urządzeniu ============ */
@@ -1476,7 +1543,7 @@ function rebuild(P, m) {
   const get = (pre, ord) => { const L = []; const seen = new Set(); for (const id of JSON.parse(m.get(ord) || '[]')) { const v = m.get(pre + id); if (v && !seen.has(id)) { L.push(JSON.parse(v)); seen.add(id); } } for (const [k, v] of m) if (k.startsWith(pre) && !seen.has(k.slice(pre.length))) L.push(JSON.parse(v)); return L; };
   P.tasks = get('t:', 'o:t'); P.people = get('p:', 'o:p'); const cols = get('c:', 'o:c'); if (cols.length) P.columns = cols;
   P.comments = [...m].filter(([k]) => k.startsWith('k:')).map(([, v]) => JSON.parse(v)).sort((a, b) => (a.at < b.at ? -1 : 1));
-  if (m.has('m')) Object.assign(P, JSON.parse(m.get('m')));
+  if (m.has('m')) Object.assign(P, KP.clean.m(JSON.parse(m.get('m'))));
   return P;
 }
 const tick = () => (clock = Math.max(clock + 1, Math.floor(Date.now() / 1000)));
@@ -1497,14 +1564,23 @@ function sendLocal() {
   base = cur;
   if (items.length && CO.room) broadcast({ t: 'ops', items });
 }
+/** sprawdza pojedynczą zmianę od innych, zanim trafi do projektu i historii: znany rodzaj, bezpieczny identyfikator (ten z klucza), poprawna treść; null = pomiń */
+function cleanItem(it) {
+  if (!Array.isArray(it) || typeof it[0] !== 'string') return null; const vv = KP.cleanVersion(it[2]); if (!vv) return null; const k = it[0], v = it[1]; let o;
+  if (v != null) { if (typeof v !== 'string') return null; try { o = JSON.parse(v); } catch (e) { return null; } }
+  if (k === 'm') return KP.isObj(o) ? [k, JSON.stringify(KP.clean.m(o)), vv] : null;
+  if (/^o:[tpc]$/.test(k)) return Array.isArray(o) ? [k, JSON.stringify(o.map(KP.safeId).filter(Boolean)), vv] : null;
+  const id = /^[tpck]:/.test(k) && KP.safeId(k.slice(2)); if (!id) return null; const key = k.slice(0, 2) + id; if (v == null) return [key, null, vv];
+  const x = KP.isObj(o) && KP.clean[k[0]](Object.assign(KP.plain(o), { id })); return x ? [key, JSON.stringify(x), vv] : null;
+}
 /** zmiany od innych */
 function applyItems(items) {
   sendLocal(); // coś zmienione lokalnie, a jeszcze niewysłane (np. tuż po przeciąganiu) – najpierw to
   const acc = [];
-  for (const [k, v, vv] of items) { clock = Math.max(clock, vv[0]); if (cmp(vv, ver.get(k) || [-1, '']) > 0) { ver.set(k, vv); acc.push([k, v]); } }
+  for (const [k, v, vv] of (Array.isArray(items) ? items : []).map(cleanItem).filter(Boolean)) { clock = Math.max(clock, vv[0]); if (cmp(vv, ver.get(k) || [-1, '']) > 0) { ver.set(k, vv); acc.push([k, v]); } }
   if (!acc.length && !fresh) return false;
-  const patch = P => { const m = fresh ? new Map() : extract(P); for (const [k, v] of acc) { if (v == null) m.delete(k); else m.set(k, v); } return rebuild(P, m); };
-  const view = KP.P.view; let P = patch(KP.P); P.view = view; try { P = KP.normalize(P); } catch (e) { console.warn(e); } KP.P = P; P.view = view;
+  const patch = P => { const m = fresh ? new Map() : extract(P); for (const [k, v] of acc) { if (v == null) m.delete(k); else m.set(k, v); } return rebuild(Object.assign({}, P), m); };
+  const view = KP.P.view; let P; try { P = KP.normalize(Object.assign(patch(KP.P), { view })); } catch (e) { console.warn(e); return false; } KP.P = P; P.view = view;
   if (fresh) { fresh = false; KP.clearHist(); KP.views._scrolled = false; }
   else for (const L of [KP.hist.undo, KP.hist.redo]) for (let i = 0; i < L.length; i++) { try { L[i] = JSON.stringify(patch(JSON.parse(L[i]))); } catch (e) { } }
   KP.schedule(); base = extract(KP.P); KP.render(); KP.app.autosave(); return true;
@@ -1563,9 +1639,9 @@ async function relayOut(env) {
 CO.stats = { tx: 0, rx: 0, bad: 0 };
 async function relayIn(bytes) { if (!CO.room) return; CO.stats.rx++; const env = await open(bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes)); if (env) receive(env, 'relay'); else CO.stats.bad++; }
 function receive(env, via) {
-  if (!env || !env.i || seen.has(env.i) || env.f === KP.me().id) return; seen.add(env.i); if (seen.size > 5000) seen.clear();
+  if (!KP.isObj(env) || !KP.goodId(env.i) || !KP.goodId(env.f) || seen.has(env.i) || env.f === KP.me().id) return; seen.add(env.i); if (seen.size > 5000) seen.clear();
   if (env.to && env.to !== KP.me().id) return;
-  if (env.t === 'ck') { let c = chunks.get(env.id); if (!c) { c = []; chunks.set(env.id, c); } c[env.k] = env.d; if (c.filter(x => x != null).length === env.n) { chunks.delete(env.id); try { receive(JSON.parse(c.join('')), via); } catch (e) { } } return; }
+  if (env.t === 'ck') { if (!KP.goodId(env.id) || typeof env.d !== 'string' || !Number.isInteger(env.n) || env.n < 1 || env.n > 5000 || !Number.isInteger(env.k) || env.k < 0 || env.k >= env.n) return; if (chunks.size > 200) chunks.clear(); let c = chunks.get(env.id); if (!c) { c = []; chunks.set(env.id, c); } c[env.k] = env.d; if (c.filter(x => x != null).length === env.n) { chunks.delete(env.id); try { receive(JSON.parse(c.join('')), via); } catch (e) { } } return; }
   handle(env, via);
 }
 
@@ -1575,9 +1651,9 @@ const peerOf = (id, info) => { let p = CO.peers.get(id); if (!p) { p = { id, nam
 function handle(env, via) {
   const me = KP.me(); if (env.t === 'hello' && env.j && CO.peers.has(env.f) && !CO.peers.get(env.f).isNew) { const o = CO.peers.get(env.f); try { o.pc && o.pc.close(); } catch (e) { } CO.peers.delete(env.f); } // ktoś wrócił po odświeżeniu
   const p = peerOf(env.f);
-  if (env.n !== undefined) Object.assign(p, { name: String(env.n || '?').slice(0, 40), color: /^#[0-9a-f]{3,8}$/i.test(env.c) ? env.c : '#94a3b8', sel: typeof env.s === 'string' ? env.s : null });
+  if (env.n !== undefined) Object.assign(p, { name: String(env.n || '?').slice(0, 40), color: /^#[0-9a-f]{3,8}$/i.test(env.c) ? env.c : '#94a3b8', sel: KP.safeId(env.s) || null });
   if (p.isNew) { p.isNew = false; send(p, { t: 'hello', n: me.name, c: me.color, s: KP.views.sel }); send(p, { t: 'ops', items: fullState(), full: 1 }); if (!CO.forceRelay && me.id < p.id) startRtc(p, true); KP.ui.toast('👋 ' + t(`${p.name} dołącza do projektu`, `${p.name} joined the project`)); }
-  if (env.t === 'ops') { const it = env.items || []; if (CO.busy()) queue.push(it); else applyItems(it); if (env.full) CO.synced = true; }
+  if (env.t === 'ops') { const it = Array.isArray(env.items) ? env.items : []; if (CO.busy()) queue.push(it); else applyItems(it); if (env.full) CO.synced = true; }
   if (env.t === 'sdp') rtcSdp(p, env.d); if (env.t === 'ice') { if (p.pc) p.pc.addIceCandidate(env.c).catch(() => { }); }
   if (env.t === 'bye') { drop(p); }
   CO.renderPeers();
@@ -1592,7 +1668,7 @@ function startRtc(p, offerer) {
   else pc.ondatachannel = e => setup(e.channel);
 }
 async function rtcSdp(p, d) {
-  if (CO.forceRelay) return;
+  if (CO.forceRelay || !KP.isObj(d)) return;
   if (d.type === 'offer') { if (p.pc) { try { p.pc.close(); } catch (e) { } p.pc = null; } startRtc(p, false); await p.pc.setRemoteDescription(d); const a = await p.pc.createAnswer(); await p.pc.setLocalDescription(a); send(p, { t: 'sdp', d: p.pc.localDescription.toJSON() }, true); }
   else if (p.pc) await p.pc.setRemoteDescription(d).catch(() => { });
 }
@@ -1646,14 +1722,14 @@ CO.renderPeers = () => {
   const box = $('#peers'); if (!box) return; const me = KP.me();
   if (!CO.room) { box.innerHTML = ''; box.style.display = 'none'; $('#collabBtn') && $('#collabBtn').classList.remove('live'); KP.ui.status && KP.ui.status(); return; }
   const st = CO.status(); box.style.display = '';
-  box.innerHTML = `<span class="pe me" style="background:${esc(me.color)}" title="${esc(me.name)} (${t('ty', 'you')})">${esc(KP.initials(me.name))}</span>` + [...CO.peers.values()].map(p => `<span class="pe ${p.via}" style="background:${esc(p.color)}" title="${esc(p.name)} · ${p.via === 'p2p' ? t('połączenie bezpośrednie 🔒', 'direct connection 🔒') : t('przez przekaźnik 🔒', 'via relay 🔒')}">${esc(KP.initials(p.name))}</span>`).join('') + `<span class="pe-st${st.brokers || CO.room.bc ? '' : ' bad'}" title="${t('Połączenie z przekaźnikiem', 'Relay connection')}: ${st.brokers}/${CO.room.mq.length}">${st.brokers ? '●' : '○'}</span>`;
+  box.innerHTML = `<span class="pe me" style="background:${color(me.color, '#475569')}" title="${esc(me.name)} (${t('ty', 'you')})">${esc(KP.initials(me.name))}</span>` + [...CO.peers.values()].map(p => `<span class="pe ${p.via}" style="background:${color(p.color, '#94a3b8')}" title="${esc(p.name)} · ${p.via === 'p2p' ? t('połączenie bezpośrednie 🔒', 'direct connection 🔒') : t('przez przekaźnik 🔒', 'via relay 🔒')}">${esc(KP.initials(p.name))}</span>`).join('') + `<span class="pe-st${st.brokers || CO.room.bc ? '' : ' bad'}" title="${t('Połączenie z przekaźnikiem', 'Relay connection')}: ${st.brokers}/${CO.room.mq.length}">${st.brokers ? '●' : '○'}</span>`;
   $('#collabBtn') && $('#collabBtn').classList.add('live'); CO.marks(); KP.ui.status && KP.ui.status();
 };
 /** obwódki zadań zaznaczonych przez innych */
 CO.marks = () => {
   document.querySelectorAll('.peer-mark').forEach(el => { el.classList.remove('peer-mark'); el.style.removeProperty('--peer'); el.removeAttribute('data-peer'); });
   if (!CO.room) return;
-  for (const p of CO.peers.values()) { if (!p.sel) continue; document.querySelectorAll(`.g-row[data-id="${p.sel}"], .kb-card[data-id="${p.sel}"], .cal-t[data-id="${p.sel}"]`).forEach(el => { el.classList.add('peer-mark'); el.style.setProperty('--peer', p.color); el.dataset.peer = p.name; }); }
+  for (const p of CO.peers.values()) { if (!p.sel) continue; const id = CSS.escape(p.sel); document.querySelectorAll(`.g-row[data-id="${id}"], .kb-card[data-id="${id}"], .cal-t[data-id="${id}"]`).forEach(el => { el.classList.add('peer-mark'); el.style.setProperty('--peer', color(p.color, '#94a3b8')); el.dataset.peer = p.name; }); }
 };
 })();
 
@@ -2816,12 +2892,12 @@ CODE.click = async (k, m, draw) => { if (k === 'big') m.classList.toggle('co-big
 /* KapiPlanner · interfejs: pasek, menu, panel zadania i projektu, okna (start, eksport, druk, pomoc), klawiatura */
 'use strict';
 (function () {
-const { t, esc, $, $$ } = KP;
+const { t, esc, $, $$, color: col } = KP;
 const UI = KP.ui = {};
 const V = () => KP.views;
 
 /* ---------- preferencje ---------- */
-KP.prefs = (() => { try { return JSON.parse(localStorage.getItem('kapiplanner.prefs')) || {}; } catch (e) { return {}; } })();
+KP.prefs = (() => { try { return KP.cleanPrefs(JSON.parse(localStorage.getItem('kapiplanner.prefs'))); } catch (e) { return {}; } })();
 KP.savePrefs = () => { try { localStorage.setItem('kapiplanner.prefs', JSON.stringify(KP.prefs)); } catch (e) { } };
 
 /* ---------- powiadomienia, menu, okna ---------- */
@@ -2867,7 +2943,7 @@ UI.indent = () => { const tk = sel(); if (!tk) return; const rows = KP.rows(); c
 UI.outdent = () => { const tk = sel(); if (!tk || !tk.parent) return; const p = KP.task(tk.parent); KP.change(() => { tk.parent = p.parent; if (!tk.parent) delete tk.parent; const arr = KP.P.tasks; arr.splice(arr.indexOf(tk), 1); arr.splice(lastDesc(p) + 1, 0, tk); }); V().select(tk.id, true); };
 UI.moveTask = dir => { const tk = sel(); if (!tk) return; const sib = KP.P.tasks.filter(x => (x.parent || '') === (tk.parent || '')); const i = sib.indexOf(tk); const o = sib[i + dir]; if (!o) return; KP.change(() => { const arr = KP.P.tasks; const blockOf = x => { const s = arr.indexOf(x), e = lastDesc(x); return arr.slice(s, e + 1); }; const a = blockOf(tk); arr.splice(arr.indexOf(tk), a.length); const j = dir < 0 ? arr.indexOf(o) : lastDesc(o) + 1; arr.splice(j, 0, ...a); }, { noSchedule: true }); V().select(tk.id); };
 UI.renameInline = (id, el) => {
-  const tk = KP.task(id); if (!tk) return; if (!el || !el.isConnected) el = $(`.g-row[data-id="${id}"] .gname, .kb-card[data-id="${id}"] .kb-t`); if (!el) return UI.focusName(true); const r = el.getBoundingClientRect(); const i = document.createElement('input'); i.className = 'inl-ed'; i.value = tk.name;
+  const tk = KP.task(id); if (!tk) return; if (!el || !el.isConnected) el = $(`.g-row[data-id="${CSS.escape(id)}"] .gname, .kb-card[data-id="${CSS.escape(id)}"] .kb-t`); if (!el) return UI.focusName(true); const r = el.getBoundingClientRect(); const i = document.createElement('input'); i.className = 'inl-ed'; i.value = tk.name;
   Object.assign(i.style, { left: r.left - 4 + 'px', top: r.top - 4 + 'px', width: Math.max(160, r.width + 30) + 'px', height: r.height + 8 + 'px' }); document.body.appendChild(i); i.focus(); i.select();
   let done = false; const fin = ok => { if (done) return; done = true; const v = i.value.trim(); i.remove(); if (ok && v && v !== tk.name) KP.change(() => { tk.name = v; }, { noSchedule: true }); };
   i.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') fin(true); if (e.key === 'Escape') fin(false); }); i.addEventListener('blur', () => fin(true));
@@ -2892,9 +2968,9 @@ UI.renderTop = () => {
   $('#undoBtn').disabled = !KP.hist.undo.length; $('#redoBtn').disabled = !KP.hist.redo.length; document.title = `${KP.P.title} – KapiPlanner`;
   $$('#zoomSeg button').forEach(b => b.classList.toggle('on', b.dataset.zoom === (v.zoom || 'day'))); $('#zoomSeg').style.display = v.tab === 'gantt' ? '' : 'none';
   $('#critBtn').classList.toggle('on', !!v.crit); $('#critBtn').style.display = v.tab === 'gantt' ? '' : 'none';
-  const me = KP.me(); $('#meBtn').innerHTML = me.name ? `<span class="av" style="background:${esc(me.color)}">${esc(KP.initials(me.name))}</span><span class="me-n">${esc(me.name)}</span>` : `🙂 <span class="me-n">${t('Kim jesteś?', 'Who are you?')}</span>`;
+  const me = KP.me(); $('#meBtn').innerHTML = me.name ? `<span class="av" style="background:${col(me.color, '#475569')}">${esc(KP.initials(me.name))}</span><span class="me-n">${esc(me.name)}</span>` : `🙂 <span class="me-n">${t('Kim jesteś?', 'Who are you?')}</span>`;
   const mp = KP.myPerson(); $('#mineBtn').classList.toggle('on', !!mp && V().filter.who === mp.id);
-  const who = $('#fWho'); who.innerHTML = `<option value="">👥 ${t('wszyscy', 'everyone')}</option>` + KP.P.people.map(p => `<option value="${p.id}"${V().filter.who === p.id ? ' selected' : ''}>${esc(p.name)}</option>`).join(''); if (!KP.person(V().filter.who)) V().filter.who = '';
+  const who = $('#fWho'); who.innerHTML = `<option value="">👥 ${t('wszyscy', 'everyone')}</option>` + KP.P.people.map(p => `<option value="${esc(p.id)}"${V().filter.who === p.id ? ' selected' : ''}>${esc(p.name)}</option>`).join(''); if (!KP.person(V().filter.who)) V().filter.who = '';
 };
 UI.undo = () => { if (KP.undo()) { KP.render(); KP.dirty(); } };
 UI.redo = () => { if (KP.redo()) { KP.render(); KP.dirty(); } };
@@ -2936,26 +3012,26 @@ function taskPanel(tk) {
     h += `<div class="row2"><label class="fld"><span>Start</span><input type="date" data-f="start" value="${KP.n2d(c.s)}"></label>${c.dur === 0 ? '' : `<label class="fld"><span>${t('Dni robocze', 'Workdays')}</span><input type="number" min="1" max="999" data-f="dur" value="${c.dur}"></label>`}</div>`;
     if (c.dur) h += `<div class="row2"><label class="fld"><span>${t('Koniec', 'End')}</span><input type="date" data-f="end" value="${KP.n2d(c.e)}"></label><div class="fld"><span>&nbsp;</span><span class="dur-info${late ? ' late' : ''}">${late ? '⏰ ' + t('po terminie', 'overdue') : c.e - c.s + 1 + ' ' + t('dni kalend.', 'calendar days')}</span></div></div>`;
     h += `<label class="chk"><input type="checkbox" data-f="ms"${tk.ms ? ' checked' : ''}> ◆ ${t('kamień milowy (ważny moment, 0 dni)', 'milestone (key moment, 0 days)')}</label>`;
-    if (!tk.ms) h += `<label class="fld"><span>${t('Postęp', 'Progress')}: <b class="pv">${tk.progress}%</b></span><input type="range" min="0" max="100" step="5" data-f="progress" value="${tk.progress}"></label><div class="quick">${[0, 25, 50, 75, 100].map(p => `<button class="btn xs${tk.progress === p ? ' on' : ''}" data-prog="${p}">${p}%</button>`).join('')}</div>`;
-    h += `<label class="fld"><span>${t('Status (kolumna Kanban)', 'Status (Kanban column)')}</span><select data-f="col">${KP.P.columns.map(x => `<option value="${x.id}"${x.id === tk.col ? ' selected' : ''}>${esc(x.name)}${x.done ? ' ✔' : ''}</option>`).join('')}</select></label>`;
+    const pr = +tk.progress || 0; if (!tk.ms) h += `<label class="fld"><span>${t('Postęp', 'Progress')}: <b class="pv">${pr}%</b></span><input type="range" min="0" max="100" step="5" data-f="progress" value="${pr}"></label><div class="quick">${[0, 25, 50, 75, 100].map(p => `<button class="btn xs${pr === p ? ' on' : ''}" data-prog="${p}">${p}%</button>`).join('')}</div>`;
+    h += `<label class="fld"><span>${t('Status (kolumna Kanban)', 'Status (Kanban column)')}</span><select data-f="col">${KP.P.columns.map(x => `<option value="${esc(x.id)}"${x.id === tk.col ? ' selected' : ''}>${esc(x.name)}${x.done ? ' ✔' : ''}</option>`).join('')}</select></label>`;
   }
   h += '</div>';
   // osoby
-  h += `<div class="ins-sec"><div class="ins-h">👥 ${t('Kto to robi', 'Who does it')}</div><div class="chips">${KP.P.people.map(p => `<button class="chip${(tk.who || []).includes(p.id) ? ' on' : ''}" data-who="${p.id}" style="--pc:${p.color}"><span class="av" style="background:${p.color}">${esc(KP.initials(p.name))}</span>${esc(p.name)}</button>`).join('')}<button class="chip add" data-act="addperson">＋ ${t('osoba', 'person')}</button></div></div>`;
+  h += `<div class="ins-sec"><div class="ins-h">👥 ${t('Kto to robi', 'Who does it')}</div><div class="chips">${KP.P.people.map(p => `<button class="chip${(tk.who || []).includes(p.id) ? ' on' : ''}" data-who="${esc(p.id)}" style="--pc:${col(p.color, '#475569')}"><span class="av" style="background:${col(p.color, '#475569')}">${esc(KP.initials(p.name))}</span>${esc(p.name)}</button>`).join('')}<button class="chip add" data-act="addperson">＋ ${t('osoba', 'person')}</button></div></div>`;
   if (!grp) {
     // priorytet, kolor, tagi
     h += `<div class="ins-sec"><div class="fld"><span>${t('Priorytet', 'Priority')}</span>${seg('prio', PRIO(), tk.prio || 'mid')}</div><div class="fld"><span>${t('Kolor paska', 'Bar colour')}</span><div class="swatches"><button class="sw none${tk.color ? '' : ' on'}" data-color="" title="${t('jak osoba', 'like the person')}"></button>${KP.COLORS.map(x => `<button class="sw${tk.color === x ? ' on' : ''}" data-color="${x}" style="background:${x}"></button>`).join('')}</div></div><label class="fld"><span>${t('Tagi (po przecinku)', 'Tags (comma separated)')}</span><input data-f="tags" value="${esc((tk.tags || []).join(', '))}" placeholder="${t('np. ankieta, prezentacja', 'e.g. survey, slides')}"></label></div>`;
     // zależności
     const cand = rows.filter(r => r.tk.id !== tk.id && !KP.isGroup(r.tk) && !(tk.deps || []).includes(r.tk.id) && !KP.wouldCycle(r.tk.id, tk.id));
-    h += `<div class="ins-sec"><div class="ins-h">🔗 ${t('Zaczyna się po', 'Starts after')}</div>${(tk.deps || []).map(d => { const x = KP.task(d); return x ? `<div class="dep-it"><span>#${num.get(d)} ${esc(x.name)}</span><small>${t('koniec', 'ends')} ${KP.fmtShort(C.get(d).e)}</small><button class="btn xs ghost" data-deldep="${d}" title="${t('Usuń powiązanie', 'Remove link')}">✕</button></div>` : ''; }).join('') || `<p class="hint">${t('Brak – zadanie może zacząć się w dowolnym momencie.', 'None – the task can start any time.')}</p>`}<select data-f="adddep"><option value="">＋ ${t('dodaj poprzednika…', 'add predecessor…')}</option>${cand.map(r => `<option value="${r.tk.id}">#${num.get(r.tk.id)} ${esc(r.tk.name)}</option>`).join('')}</select>${KP.P.tasks.some(x => (x.deps || []).includes(tk.id)) ? `<p class="hint">➡ ${t('Czekają na nie', 'Waiting for it')}: ${KP.P.tasks.filter(x => (x.deps || []).includes(tk.id)).map(x => '<b>' + esc(x.name) + '</b>').join(', ')}</p>` : ''}<p class="hint">${t('Na wykresie: przeciągnij kółko z prawej strony paska na inne zadanie.', 'On the chart: drag the dot at the right end of a bar onto another task.')}</p></div>`;
+    h += `<div class="ins-sec"><div class="ins-h">🔗 ${t('Zaczyna się po', 'Starts after')}</div>${(tk.deps || []).map(d => { const x = KP.task(d); return x ? `<div class="dep-it"><span>#${num.get(d)} ${esc(x.name)}</span><small>${t('koniec', 'ends')} ${KP.fmtShort(C.get(d).e)}</small><button class="btn xs ghost" data-deldep="${esc(d)}" title="${t('Usuń powiązanie', 'Remove link')}">✕</button></div>` : ''; }).join('') || `<p class="hint">${t('Brak – zadanie może zacząć się w dowolnym momencie.', 'None – the task can start any time.')}</p>`}<select data-f="adddep"><option value="">＋ ${t('dodaj poprzednika…', 'add predecessor…')}</option>${cand.map(r => `<option value="${esc(r.tk.id)}">#${num.get(r.tk.id)} ${esc(r.tk.name)}</option>`).join('')}</select>${KP.P.tasks.some(x => (x.deps || []).includes(tk.id)) ? `<p class="hint">➡ ${t('Czekają na nie', 'Waiting for it')}: ${KP.P.tasks.filter(x => (x.deps || []).includes(tk.id)).map(x => '<b>' + esc(x.name) + '</b>').join(', ')}</p>` : ''}<p class="hint">${t('Na wykresie: przeciągnij kółko z prawej strony paska na inne zadanie.', 'On the chart: drag the dot at the right end of a bar onto another task.')}</p></div>`;
     // lista kontrolna
     const ck = tk.check || []; const done = ck.filter(x => x.done).length;
     h += `<div class="ins-sec"><div class="ins-h">☑ ${t('Lista kontrolna', 'Checklist')}${ck.length ? ` · ${done}/${ck.length}` : ''}</div>${ck.length ? `<div class="ck-bar"><i style="width:${Math.round(done / ck.length * 100)}%"></i></div>` : ''}${ck.map((x, i) => `<div class="ck-it"><input type="checkbox" data-ck="${i}"${x.done ? ' checked' : ''}><input class="ck-t${x.done ? ' done' : ''}" data-ckt="${i}" data-f="ck${i}" value="${esc(x.t)}"><button class="btn xs ghost" data-ckdel="${i}">✕</button></div>`).join('')}<input class="ck-new" data-f="cknew" placeholder="＋ ${t('nowy punkt i Enter', 'new item, then Enter')}">${ck.length ? `<label class="chk sm"><input type="checkbox" data-f="cksync"${tk.ckSync ? ' checked' : ''}> ${t('postęp = odhaczone punkty', 'progress = ticked items')}</label>` : ''}</div>`;
   }
   h += `<div class="ins-sec"><label class="fld"><span>📝 ${t('Notatki', 'Notes')}</span><textarea data-f="notes" rows="3" placeholder="${t('Szczegóły, linki, uwagi…', 'Details, links, remarks…')}">${esc(tk.notes || '')}</textarea></label></div>`;
   const cm = (KP.P.comments || []).filter(c => c.task === tk.id); const meId = KP.me().id;
-  h += `<div class="ins-sec"><div class="ins-h">💬 ${t('Komentarze', 'Comments')}${cm.length ? ' · ' + cm.length : ''}</div>${cm.map(c => `<div class="cm"><span class="av" style="background:${esc(c.c || '#94a3b8')}">${esc(KP.initials(c.who))}</span><div class="cm-b"><div class="cm-h"><b>${esc(c.who)}</b><small>${esc(when(c.at))}</small>${c.by === meId ? `<button class="btn xs ghost" data-cmdel="${c.id}" title="${t('Usuń komentarz', 'Delete comment')}">✕</button>` : ''}</div><div class="cm-t">${esc(c.text)}</div></div></div>`).join('')}<textarea class="cm-new" data-f="cmnew" rows="2" placeholder="${KP.me().name ? t('Napisz komentarz… (Enter – wyślij)', 'Write a comment… (Enter to send)') : t('Najpierw powiedz, kim jesteś (🙂 u góry)', 'First tell us who you are (🙂 at the top)')}"></textarea></div>`;
-  if (tk.ed && tk.ed.n) h += `<p class="hint ed">✎ ${t('Ostatnio zmienił(a)', 'Last changed by')} <b style="color:${esc(tk.ed.c || 'inherit')}">${esc(tk.ed.n)}</b> · ${esc(when(tk.ed.at))}</p>`;
+  h += `<div class="ins-sec"><div class="ins-h">💬 ${t('Komentarze', 'Comments')}${cm.length ? ' · ' + cm.length : ''}</div>${cm.map(c => `<div class="cm"><span class="av" style="background:${col(c.c, '#94a3b8')}">${esc(KP.initials(c.who))}</span><div class="cm-b"><div class="cm-h"><b>${esc(c.who)}</b><small>${esc(when(c.at))}</small>${c.by === meId ? `<button class="btn xs ghost" data-cmdel="${esc(c.id)}" title="${t('Usuń komentarz', 'Delete comment')}">✕</button>` : ''}</div><div class="cm-t">${esc(c.text)}</div></div></div>`).join('')}<textarea class="cm-new" data-f="cmnew" rows="2" placeholder="${KP.me().name ? t('Napisz komentarz… (Enter – wyślij)', 'Write a comment… (Enter to send)') : t('Najpierw powiedz, kim jesteś (🙂 u góry)', 'First tell us who you are (🙂 at the top)')}"></textarea></div>`;
+  if (tk.ed && tk.ed.n) h += `<p class="hint ed">✎ ${t('Ostatnio zmienił(a)', 'Last changed by')} <b style="color:${col(tk.ed.c, 'inherit')}">${esc(tk.ed.n)}</b> · ${esc(when(tk.ed.at))}</p>`;
   h += `<div class="ins-sec btns"><button class="btn sm" data-act="dup"${grp ? ' disabled' : ''}>⧉ ${t('Duplikuj', 'Duplicate')}</button><button class="btn sm" data-act="indent" title="Tab">→ ${t('Podzadanie', 'Subtask')}</button>${tk.parent ? `<button class="btn sm" data-act="outdent" title="Shift+Tab">← ${t('Z grupy', 'Out of group')}</button>` : ''}<button class="btn sm" data-act="sub">＋ ${t('Dodaj podzadanie', 'Add subtask')}</button><button class="btn sm danger" data-act="del">🗑 ${t('Usuń', 'Delete')}</button></div>`;
   return h;
 }
@@ -2969,12 +3045,12 @@ function projectPanel() {
   const DOWS = KP.DOWS();
   let h = `<div class="ins-title"><span class="tk-dot" style="background:#ea580c">🦫</span><b>${t('Projekt', 'Project')}</b></div>`;
   h += `<div class="ins-sec"><div class="ring-row"><svg viewBox="0 0 64 64" width="72" height="72"><circle cx="32" cy="32" r="26" fill="none" stroke="var(--line)" stroke-width="8"/><circle cx="32" cy="32" r="26" fill="none" stroke="#ea580c" stroke-width="8" stroke-linecap="round" stroke-dasharray="${(s.pct / 100 * 163.4).toFixed(1)} 200" transform="rotate(-90 32 32)"/><text x="32" y="37" text-anchor="middle" font-size="15" font-weight="800" fill="currentColor">${s.pct}%</text></svg><div class="kpi"><div><b>${s.done}</b>/${s.n} ${t('gotowe', 'done')}</div><div>${KP.fmtD(s.s, true)} → ${KP.fmtD(s.e, true)}</div><div>${s.days} ${t('dni roboczych', 'workdays')}</div>${s.late ? `<div class="late">⏰ ${s.late} ${t('po terminie', 'overdue')}</div>` : `<div class="ok">✔ ${t('nic nie jest spóźnione', 'nothing is overdue')}</div>`}</div></div>
-${next.length ? `<div class="ins-h">⏭ ${t('Najbliższe terminy', 'Next deadlines')}</div>${next.map(x => `<button class="next-it" data-goto="${x.id}"><span class="dot" style="background:${KP.colorOf(x)}"></span><span>${esc(x.name)}</span><small>${KP.fmtShort(C.get(x.id).e)}</small></button>`).join('')}` : ''}</div>`;
+${next.length ? `<div class="ins-h">⏭ ${t('Najbliższe terminy', 'Next deadlines')}</div>${next.map(x => `<button class="next-it" data-goto="${esc(x.id)}"><span class="dot" style="background:${KP.colorOf(x)}"></span><span>${esc(x.name)}</span><small>${KP.fmtShort(C.get(x.id).e)}</small></button>`).join('')}` : ''}</div>`;
   const mp = KP.myPerson();
   if (mp) { const mine = leaves.filter(x => (x.who || []).includes(mp.id) && C.get(x.id).progress < 100 && C.get(x.id).s <= today + 7).sort((a, b) => C.get(a.id).e - C.get(b.id).e);
-    h += `<div class="ins-sec mine"><div class="ins-h">📌 ${t('Moje zadania', 'My tasks')} · ${esc(mp.name)}</div>${mine.map(x => { const c = C.get(x.id); const st = c.e < today ? `<small class="late">⏰ ${KP.fmtShort(c.e)}</small>` : c.s <= today ? `<small class="now">${t('teraz', 'now')} · ${t('do', 'till')} ${KP.fmtShort(c.e)}</small>` : `<small>${t('od', 'from')} ${KP.fmtShort(c.s)}</small>`; return `<button class="next-it" data-goto="${x.id}"><span class="dot" style="background:${KP.colorOf(x)}"></span><span>${esc(x.name)}</span>${st}</button>`; }).join('') || `<p class="hint">🎉 ${t('Na najbliższy tydzień nie masz nic do zrobienia.', 'Nothing for you in the coming week.')}</p>`}</div>`; }
-  h += `<div class="ins-sec"><div class="ins-h">👥 ${t('Zespół', 'Team')}</div>${P.people.map(p => { const n = leaves.filter(x => (x.who || []).includes(p.id)); const d = n.filter(x => C.get(x.id).progress >= 100).length; return `<div class="pp-it"><button class="av big" style="background:${p.color}" data-pcolor="${p.id}" title="${t('Zmień kolor', 'Change colour')}">${esc(KP.initials(p.name))}</button><input data-pname="${p.id}" value="${esc(p.name)}"><small title="${t('zadania: gotowe / wszystkie', 'tasks: done / all')}">${d}/${n.length}</small>${mp === p ? `<span class="me-tag" title="${t('To ty (na tym urządzeniu)', 'That’s you (on this device)')}">${t('ty', 'you')}</span>` : ''}<button class="btn xs ghost" data-pdel="${p.id}" title="${t('Usuń osobę', 'Remove person')}">✕</button></div>`; }).join('') || `<p class="hint">${t('Dodaj osoby, aby przypisywać im zadania i filtrować widok.', 'Add people to assign tasks and filter the view.')}</p>`}<button class="btn sm" data-act="addperson">＋ ${t('Dodaj osobę', 'Add person')}</button></div>`;
-  h += `<div class="ins-sec"><div class="ins-h">📅 ${t('Kalendarz pracy', 'Work calendar')}</div><label class="fld"><span>${t('Początek projektu', 'Project start')}</span><input type="date" data-pf="start" value="${esc(P.start)}"></label><div class="fld"><span>${t('Dni robocze', 'Working days')}</span><div class="seg">${DOWS.map((d, i) => `<button class="${(P.workdays || []).includes(i) ? 'on' : ''}" data-wd="${i}">${d}</button>`).join('')}</div></div><div class="fld"><span>${t('Dni wolne', 'Days off')} (${(P.holidays || []).length})</span><div class="hol-list">${(P.holidays || []).slice().sort((a, b) => (a.d < b.d ? -1 : 1)).filter(x => KP.d2n(x.d) >= s.s - 7 && KP.d2n(x.d) <= s.e + 60).map(x => `<span class="hol">${KP.fmtShort(KP.d2n(x.d))} · ${esc(x.n)}<button data-hdel="${x.d}">✕</button></span>`).join('') || `<small class="hint">${t('brak w czasie projektu', 'none during the project')}</small>`}</div><div class="row2"><input type="date" data-pf="hnew"><button class="btn sm" data-act="addhol">＋ ${t('Dodaj wolne', 'Add day off')}</button></div><div class="row2"><button class="btn xs" data-act="plhol">🇵🇱 ${t('Święta w Polsce', 'Polish holidays')}</button><button class="btn xs" data-act="clrhol">✕ ${t('Wyczyść', 'Clear')}</button></div></div></div>`;
+    h += `<div class="ins-sec mine"><div class="ins-h">📌 ${t('Moje zadania', 'My tasks')} · ${esc(mp.name)}</div>${mine.map(x => { const c = C.get(x.id); const st = c.e < today ? `<small class="late">⏰ ${KP.fmtShort(c.e)}</small>` : c.s <= today ? `<small class="now">${t('teraz', 'now')} · ${t('do', 'till')} ${KP.fmtShort(c.e)}</small>` : `<small>${t('od', 'from')} ${KP.fmtShort(c.s)}</small>`; return `<button class="next-it" data-goto="${esc(x.id)}"><span class="dot" style="background:${KP.colorOf(x)}"></span><span>${esc(x.name)}</span>${st}</button>`; }).join('') || `<p class="hint">🎉 ${t('Na najbliższy tydzień nie masz nic do zrobienia.', 'Nothing for you in the coming week.')}</p>`}</div>`; }
+  h += `<div class="ins-sec"><div class="ins-h">👥 ${t('Zespół', 'Team')}</div>${P.people.map(p => { const n = leaves.filter(x => (x.who || []).includes(p.id)); const d = n.filter(x => C.get(x.id).progress >= 100).length; return `<div class="pp-it"><button class="av big" style="background:${col(p.color, '#475569')}" data-pcolor="${esc(p.id)}" title="${t('Zmień kolor', 'Change colour')}">${esc(KP.initials(p.name))}</button><input data-pname="${esc(p.id)}" value="${esc(p.name)}"><small title="${t('zadania: gotowe / wszystkie', 'tasks: done / all')}">${d}/${n.length}</small>${mp === p ? `<span class="me-tag" title="${t('To ty (na tym urządzeniu)', 'That’s you (on this device)')}">${t('ty', 'you')}</span>` : ''}<button class="btn xs ghost" data-pdel="${esc(p.id)}" title="${t('Usuń osobę', 'Remove person')}">✕</button></div>`; }).join('') || `<p class="hint">${t('Dodaj osoby, aby przypisywać im zadania i filtrować widok.', 'Add people to assign tasks and filter the view.')}</p>`}<button class="btn sm" data-act="addperson">＋ ${t('Dodaj osobę', 'Add person')}</button></div>`;
+  h += `<div class="ins-sec"><div class="ins-h">📅 ${t('Kalendarz pracy', 'Work calendar')}</div><label class="fld"><span>${t('Początek projektu', 'Project start')}</span><input type="date" data-pf="start" value="${esc(P.start)}"></label><div class="fld"><span>${t('Dni robocze', 'Working days')}</span><div class="seg">${DOWS.map((d, i) => `<button class="${(P.workdays || []).includes(i) ? 'on' : ''}" data-wd="${i}">${d}</button>`).join('')}</div></div><div class="fld"><span>${t('Dni wolne', 'Days off')} (${(P.holidays || []).length})</span><div class="hol-list">${(P.holidays || []).slice().sort((a, b) => (a.d < b.d ? -1 : 1)).filter(x => KP.d2n(x.d) >= s.s - 7 && KP.d2n(x.d) <= s.e + 60).map(x => `<span class="hol">${KP.fmtShort(KP.d2n(x.d))} · ${esc(x.n)}<button data-hdel="${esc(x.d)}">✕</button></span>`).join('') || `<small class="hint">${t('brak w czasie projektu', 'none during the project')}</small>`}</div><div class="row2"><input type="date" data-pf="hnew"><button class="btn sm" data-act="addhol">＋ ${t('Dodaj wolne', 'Add day off')}</button></div><div class="row2"><button class="btn xs" data-act="plhol">🇵🇱 ${t('Święta w Polsce', 'Polish holidays')}</button><button class="btn xs" data-act="clrhol">✕ ${t('Wyczyść', 'Clear')}</button></div></div></div>`;
   h += `<div class="ins-sec tips"><div class="ins-h">💡 ${t('Wskazówki', 'Tips')}</div><ul><li>${t('<b>Enter</b> – nowe zadanie, <b>Tab</b> – zrób z niego podzadanie.', '<b>Enter</b> – new task, <b>Tab</b> – make it a subtask.')}</li><li>${t('Na wykresie przeciągaj paski: środek przesuwa, prawy brzeg zmienia długość, dolny suwak – postęp.', 'Drag bars: middle moves, right edge resizes, bottom slider sets progress.')}</li><li>${t('Kółko na końcu paska przeciągnij na inne zadanie, aby je powiązać.', 'Drag the dot at the bar end onto another task to link them.')}</li><li>${t('W Kanbanie przenoś karty między kolumnami – postęp zmieni się sam.', 'In Kanban move cards between columns – progress updates itself.')}</li></ul></div>`;
   return h;
 }
@@ -3050,7 +3126,7 @@ const VIEWS = () => [['gantt', '📊 ' + t('Gantt', 'Gantt')], ['kanban', '🗂 
 function optsHtml(op, o) {
   return (op.includes('view') ? `<div class="fld"><span>${t('Co eksportować', 'What to export')}</span>${seg(o, 'view', VIEWS())}</div>` : '') +
     (op.includes('scale') ? `<div class="fld"><span>${t('Rozdzielczość', 'Resolution')}</span>${seg(o, 'scale', [[1, '1×'], [2, '2×'], [3, '3×']])}</div>` : '') +
-    (op.includes('quality') ? `<label class="fld"><span>${t('Jakość', 'Quality')}: ${Math.round(o.quality * 100)}%</span><input type="range" min="0.5" max="1" step="0.02" data-o="quality" value="${o.quality}"></label>` : '') +
+    (op.includes('quality') ? `<label class="fld"><span>${t('Jakość', 'Quality')}: ${Math.round((+o.quality || 0.92) * 100)}%</span><input type="range" min="0.5" max="1" step="0.02" data-o="quality" value="${+o.quality || 0.92}"></label>` : '') +
     (op.includes('mono') ? `<div class="fld"><span>${t('Kolory', 'Colours')}</span>${seg(o, 'mono', [[false, '🎨 ' + t('kolorowo', 'colour')], [true, '🖤 ' + t('oszczędzanie tuszu', 'ink saver')]])}</div>` : '') +
     (op.includes('paper') ? `<div class="fld"><span>${t('Papier', 'Paper')}</span>${seg(o, 'paper', [['a4', 'A4'], ['a3', 'A3'], ['letter', 'Letter']])}</div><div class="fld"><span>${t('Orientacja', 'Orientation')}</span>${seg(o, 'orient', [['landscape', t('pozioma', 'landscape')], ['portrait', t('pionowa', 'portrait')]])}</div>` : '') +
     (op.includes('title') ? `<label class="chk"><input type="checkbox" data-o="title"${o.title ? ' checked' : ''}> ${t('dodaj tytuł projektu', 'add project title')}</label>` : '');
@@ -3098,7 +3174,7 @@ UI.start = (first) => {
   const m = UI.modal(`<div class="start"><div class="st-hero"><div class="st-logo">${KP.LOGO(64)}</div><div><h1>KapiPlanner</h1><p>${t('Zaplanuj projekt na osi czasu (harmonogram Gantta) i śledź pracę na tablicy Kanban. Jedno i to samo zadanie widać w obu miejscach.', 'Plan a project on a timeline (Gantt chart) and track work on a Kanban board. Each task shows up in both.')}</p></div>${first ? '' : '<button class="btn xs ghost st-x" data-close>✕</button>'}</div>
 <div class="st-sec">${t('Zacznij od przykładu', 'Start from an example')}</div><div class="st-grid">${KP.TEMPLATES.map((tp, i) => `<button class="st-card" data-tpl="${tp.id}"><div class="st-th">${thumbs[i]}</div><b>${tp.icon} ${esc(tp.name())}</b></button>`).join('')}<button class="st-card blank" data-act="blank"><div class="st-th"><span>＋</span></div><b>📄 ${t('Pusty projekt', 'Blank project')}</b></button></div>
 <div class="st-row"><button class="btn" data-act="open">📂 ${t('Otwórz lub importuj plik…', 'Open or import a file…')}</button>${KP.app.hasAutosave() && first ? `<button class="btn pri" data-act="continue">↩ ${t('Wróć do ostatniej pracy', 'Continue last work')}</button>` : ''}<span class="hint">${t('Import: Trello (JSON), MS Project / ProjectLibre (XML), GanttProject, CSV', 'Import: Trello (JSON), MS Project / ProjectLibre (XML), GanttProject, CSV')}</span></div>
-${recent.length ? `<div class="st-sec">${t('Ostatnie projekty', 'Recent projects')}</div><div class="st-recent">${recent.map((r, i) => `<button data-recent="${i}"><b>${esc(r.title)}</b><span>${esc(new Date(r.at).toLocaleString(KP.lang === 'en' ? 'en-GB' : 'pl-PL'))} · ${r.n} ${t('zadań', 'tasks')}</span></button>`).join('')}</div>` : ''}<div class="st-foot">© 2026 CappySoft.pl</div></div>`, 'startm' + (first ? ' sticky' : ''));
+${recent.length ? `<div class="st-sec">${t('Ostatnie projekty', 'Recent projects')}</div><div class="st-recent">${recent.map((r, i) => `<button data-recent="${i}"><b>${esc(r.title)}</b><span>${esc(new Date(r.at).toLocaleString(KP.lang === 'en' ? 'en-GB' : 'pl-PL'))} · ${+r.n || 0} ${t('zadań', 'tasks')}</span></button>`).join('')}</div>` : ''}<div class="st-foot">© 2026 CappySoft.pl</div></div>`, 'startm' + (first ? ' sticky' : ''));
   m.addEventListener('click', ev => {
     const tp = ev.target.closest('[data-tpl]'); if (tp) { UI.closeModal(); KP.app.newProject(KP.template(tp.dataset.tpl)); return; }
     const r = ev.target.closest('[data-recent]'); if (r) { UI.closeModal(); KP.app.openRecent(+r.dataset.recent); return; }
@@ -3122,7 +3198,7 @@ UI.meDlg = (cb, sticky) => {
   const me = KP.me(); let color = me.color; const ppl = KP.P.people;
   const m = UI.modal(`<div class="mh">🙂 ${t('Kim jesteś?', 'Who are you?')}${sticky ? '' : '<button class="btn xs ghost" data-close>✕</button>'}</div><div class="mb">
 <p class="hint">${t('Imię i kolor zapisują się <b>tylko w tej przeglądarce</b>, nie ma kont ani haseł. Dzięki temu widzisz swoje zadania, a przy zmianach i komentarzach widać, kto je zrobił.', 'Your name and colour are saved <b>only in this browser</b>, with no accounts or passwords. You can then see your own tasks, and changes and comments show who made them.')}</p>
-${ppl.length ? `<div class="fld"><span>${t('Wybierz siebie z zespołu', 'Pick yourself from the team')}</span><div class="chips">${ppl.map(p => `<button class="chip${p.name === me.name ? ' on' : ''}" data-pick="${p.id}" style="--pc:${p.color}"><span class="av" style="background:${p.color}">${esc(KP.initials(p.name))}</span>${esc(p.name)}</button>`).join('')}</div></div>` : ''}
+${ppl.length ? `<div class="fld"><span>${t('Wybierz siebie z zespołu', 'Pick yourself from the team')}</span><div class="chips">${ppl.map(p => `<button class="chip${p.name === me.name ? ' on' : ''}" data-pick="${esc(p.id)}" style="--pc:${col(p.color, '#475569')}"><span class="av" style="background:${col(p.color, '#475569')}">${esc(KP.initials(p.name))}</span>${esc(p.name)}</button>`).join('')}</div></div>` : ''}
 <label class="fld"><span>${t('…albo wpisz imię', '…or type your name')}</span><input class="big" data-me="name" value="${esc(me.name)}" maxlength="40" placeholder="${t('np. Ola', 'e.g. Ola')}"></label>
 <div class="fld"><span>${t('Kolor', 'Colour')}</span><div class="swatches">${KP.COLORS.map(c => `<button class="sw${c === color ? ' on' : ''}" data-mc="${c}" style="background:${c}"></button>`).join('')}</div></div>
 <label class="chk"><input type="checkbox" data-me="team" checked> ${t('dodaj mnie do zespołu tego projektu, jeśli mnie w nim nie ma', 'add me to this project’s team if I’m not in it')}</label></div>
@@ -3147,7 +3223,7 @@ UI.collabDlg = () => {
       : `<p>${t('Wyślij ten link osobom, z którymi pracujesz (np. w Teams lub e-dzienniku). <b>Kto ma link, może edytować projekt.</b>', 'Send this link to the people you work with (e.g. in Teams or a class chat). <b>Anyone with the link can edit the project.</b>')}</p>
 <div class="row2 co-link"><input readonly value="${esc(CO.link())}"><button class="btn pri" data-co="copy">📋 ${t('Kopiuj', 'Copy')}</button></div>
 ${CO.code.html()}
-<div class="ins-h">${t('W pokoju', 'In the room')}</div><div class="co-peers"><div class="co-p"><span class="av" style="background:${esc(KP.me().color)}">${esc(KP.initials(KP.me().name))}</span><b>${esc(KP.me().name)}</b><small>${t('ty', 'you')}</small></div>${[...CO.peers.values()].map(p => `<div class="co-p"><span class="av" style="background:${esc(p.color)}">${esc(KP.initials(p.name))}</span><b>${esc(p.name)}</b><small>${p.via === 'p2p' ? '🔒 ' + t('bezpośrednio', 'direct') : '🔒 ' + t('przez przekaźnik', 'via relay')}</small></div>`).join('') || `<p class="hint">${t('Czekam, aż ktoś dołączy…', 'Waiting for someone to join…')}</p>`}</div>
+<div class="ins-h">${t('W pokoju', 'In the room')}</div><div class="co-peers"><div class="co-p"><span class="av" style="background:${col(KP.me().color, '#475569')}">${esc(KP.initials(KP.me().name))}</span><b>${esc(KP.me().name)}</b><small>${t('ty', 'you')}</small></div>${[...CO.peers.values()].map(p => `<div class="co-p"><span class="av" style="background:${col(p.color, '#94a3b8')}">${esc(KP.initials(p.name))}</span><b>${esc(p.name)}</b><small>${p.via === 'p2p' ? '🔒 ' + t('bezpośrednio', 'direct') : '🔒 ' + t('przez przekaźnik', 'via relay')}</small></div>`).join('') || `<p class="hint">${t('Czekam, aż ktoś dołączy…', 'Waiting for someone to join…')}</p>`}</div>
 <p class="hint">📡 ${t('Przekaźniki', 'Relays')}: ${st.brokers}/${CO.room.mq.length} ${st.brokers ? '✔' : t('– łączenie… (wspólna praca w kartach tej przeglądarki działa i bez nich)', '– connecting… (tabs in this browser work without them)')}</p>
 <div class="row2"><button class="btn danger" data-co="leave">🚪 ${t('Opuść pokój', 'Leave the room')}</button></div>`;
   };
@@ -3188,7 +3264,7 @@ function keys(ev) {
   if ((k === 'Delete' || k === 'Backspace') && V().selDep) { ev.preventDefault(); const [x, y] = V().selDep.split('>'); const B = KP.task(y); V().selDep = null; KP.change(() => { B.deps = B.deps.filter(z => z !== x); }); return; }
   if (!tk) { if (k === 'ArrowDown' || k === 'ArrowUp') { const r = KP.rows(); if (r.length) V().select(r[k === 'ArrowDown' ? 0 : r.length - 1].tk.id); ev.preventDefault(); } return; }
   if (k === 'Delete' || k === 'Backspace') { ev.preventDefault(); UI.delTask(); return; }
-  if (k === 'F2') { ev.preventDefault(); const el = $(`.g-row[data-id="${tk.id}"] .gname, .kb-card[data-id="${tk.id}"] .kb-t`); if (el) UI.renameInline(tk.id, el); else UI.focusName(true); return; }
+  if (k === 'F2') { ev.preventDefault(); const el = $(`.g-row[data-id="${CSS.escape(tk.id)}"] .gname, .kb-card[data-id="${CSS.escape(tk.id)}"] .kb-t`); if (el) UI.renameInline(tk.id, el); else UI.focusName(true); return; }
   if (k === 'Tab') { ev.preventDefault(); ev.shiftKey ? UI.outdent() : UI.indent(); return; }
   if (ev.altKey && (k === 'ArrowUp' || k === 'ArrowDown')) { ev.preventDefault(); UI.moveTask(k === 'ArrowUp' ? -1 : 1); return; }
   if (k === 'ArrowUp' || k === 'ArrowDown') { ev.preventDefault(); const r = tab === 'gantt' ? KP.rows() : KP.P.tasks.filter(x => !KP.isGroup(x)).map(x => ({ tk: x })); const i = r.findIndex(x => x.tk.id === tk.id); const n = r[i + (k === 'ArrowDown' ? 1 : -1)]; if (n) V().select(n.tk.id); return; }
@@ -3256,18 +3332,18 @@ APP.autosave = () => { clearTimeout(saveT); saveT = setTimeout(() => { try { loc
 APP.saveView = () => APP.autosave();
 APP.hasAutosave = () => { try { return !!localStorage.getItem(AUTO); } catch (e) { return false; } };
 APP.savedLabel = () => (APP.autoAt ? `✓ ${t('autozapis', 'autosaved')} ${APP.autoAt.toLocaleTimeString(KP.lang === 'en' ? 'en-GB' : 'pl-PL', { hour: '2-digit', minute: '2-digit' })}` : '');
-APP.recent = () => { try { return JSON.parse(localStorage.getItem(RECENT)) || []; } catch (e) { return []; } };
+APP.recent = () => { try { const L = JSON.parse(localStorage.getItem(RECENT)); return Array.isArray(L) ? L.filter(r => KP.isObj(r) && typeof r.data === 'string').map(r => ({ title: KP.text(r.title), at: +r.at || 0, n: +r.n || 0, data: r.data })) : []; } catch (e) { return []; } };
 APP.addRecent = () => { try { const data = serialize(); if (data.length > 2500000) return; const L = APP.recent().filter(r => r.title !== KP.P.title); L.unshift({ title: KP.P.title, at: Date.now(), n: KP.P.tasks.length, data }); localStorage.setItem(RECENT, JSON.stringify(L.slice(0, 5))); } catch (e) { } };
-APP.openRecent = i => { const r = APP.recent()[i]; if (r) APP.loadProject(JSON.parse(r.data)); };
+APP.openRecent = i => { const r = APP.recent()[i]; if (!r) return; let o = null; try { o = JSON.parse(r.data); } catch (e) { } APP.loadProject(o); };
 
 APP.init = () => {
-  KP.lang = Q.get('lang') || KP.prefs.lang || ((navigator.language || 'pl').startsWith('pl') ? 'pl' : 'en'); document.documentElement.lang = KP.lang;
+  const L = [Q.get('lang'), KP.prefs.lang].find(l => l === 'pl' || l === 'en'); KP.lang = L || ((navigator.language || 'pl').startsWith('pl') ? 'pl' : 'en'); document.documentElement.lang = KP.lang;
   if (Q.get('dark') === '1' || (Q.get('dark') !== '0' && KP.prefs.dark)) document.body.classList.add('dark');
   $('#logo').innerHTML = KP.LOGO(30);
   let P = null; try { P = JSON.parse(localStorage.getItem(AUTO)); if (P) P = KP.normalize(P); } catch (e) { P = null; }
   const tp = Q.get('template') && KP.template(Q.get('template')); if (tp) P = KP.normalize(tp.make());
   if (!P) P = KP.normalize(KP.TEMPLATES[0].make());
-  KP.P = P; KP.schedule(); if (Q.get('view')) P.view.tab = Q.get('view');
+  KP.P = P; KP.schedule(); P.view.tab = KP.oneOf(Q.get('view'), ['gantt', 'kanban', 'cal'], P.view.tab);
   KP.collab.reset(); KP.ui.init(); KP.render();
   KP.collab.code.boot();
   if (/kp=/.test(location.hash)) KP.ui.joinFlow();

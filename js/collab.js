@@ -4,7 +4,7 @@
    połączenie bezpośrednie) służą publiczne brokery MQTT – widzą tylko zaszyfrowane wiadomości i niczego nie zapisują. */
 'use strict';
 (function () {
-const { t, esc, $ } = KP;
+const { t, esc, $, color } = KP;
 const CO = KP.collab = { room: null, peers: new Map(), forceRelay: false, brokers: ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt'], bc: true };
 
 /* ============ tożsamość na tym urządzeniu ============ */
@@ -35,7 +35,7 @@ function rebuild(P, m) {
   const get = (pre, ord) => { const L = []; const seen = new Set(); for (const id of JSON.parse(m.get(ord) || '[]')) { const v = m.get(pre + id); if (v && !seen.has(id)) { L.push(JSON.parse(v)); seen.add(id); } } for (const [k, v] of m) if (k.startsWith(pre) && !seen.has(k.slice(pre.length))) L.push(JSON.parse(v)); return L; };
   P.tasks = get('t:', 'o:t'); P.people = get('p:', 'o:p'); const cols = get('c:', 'o:c'); if (cols.length) P.columns = cols;
   P.comments = [...m].filter(([k]) => k.startsWith('k:')).map(([, v]) => JSON.parse(v)).sort((a, b) => (a.at < b.at ? -1 : 1));
-  if (m.has('m')) Object.assign(P, JSON.parse(m.get('m')));
+  if (m.has('m')) Object.assign(P, KP.clean.m(JSON.parse(m.get('m'))));
   return P;
 }
 const tick = () => (clock = Math.max(clock + 1, Math.floor(Date.now() / 1000)));
@@ -56,14 +56,23 @@ function sendLocal() {
   base = cur;
   if (items.length && CO.room) broadcast({ t: 'ops', items });
 }
+/** sprawdza pojedynczą zmianę od innych, zanim trafi do projektu i historii: znany rodzaj, bezpieczny identyfikator (ten z klucza), poprawna treść; null = pomiń */
+function cleanItem(it) {
+  if (!Array.isArray(it) || typeof it[0] !== 'string') return null; const vv = KP.cleanVersion(it[2]); if (!vv) return null; const k = it[0], v = it[1]; let o;
+  if (v != null) { if (typeof v !== 'string') return null; try { o = JSON.parse(v); } catch (e) { return null; } }
+  if (k === 'm') return KP.isObj(o) ? [k, JSON.stringify(KP.clean.m(o)), vv] : null;
+  if (/^o:[tpc]$/.test(k)) return Array.isArray(o) ? [k, JSON.stringify(o.map(KP.safeId).filter(Boolean)), vv] : null;
+  const id = /^[tpck]:/.test(k) && KP.safeId(k.slice(2)); if (!id) return null; const key = k.slice(0, 2) + id; if (v == null) return [key, null, vv];
+  const x = KP.isObj(o) && KP.clean[k[0]](Object.assign(KP.plain(o), { id })); return x ? [key, JSON.stringify(x), vv] : null;
+}
 /** zmiany od innych */
 function applyItems(items) {
   sendLocal(); // coś zmienione lokalnie, a jeszcze niewysłane (np. tuż po przeciąganiu) – najpierw to
   const acc = [];
-  for (const [k, v, vv] of items) { clock = Math.max(clock, vv[0]); if (cmp(vv, ver.get(k) || [-1, '']) > 0) { ver.set(k, vv); acc.push([k, v]); } }
+  for (const [k, v, vv] of (Array.isArray(items) ? items : []).map(cleanItem).filter(Boolean)) { clock = Math.max(clock, vv[0]); if (cmp(vv, ver.get(k) || [-1, '']) > 0) { ver.set(k, vv); acc.push([k, v]); } }
   if (!acc.length && !fresh) return false;
-  const patch = P => { const m = fresh ? new Map() : extract(P); for (const [k, v] of acc) { if (v == null) m.delete(k); else m.set(k, v); } return rebuild(P, m); };
-  const view = KP.P.view; let P = patch(KP.P); P.view = view; try { P = KP.normalize(P); } catch (e) { console.warn(e); } KP.P = P; P.view = view;
+  const patch = P => { const m = fresh ? new Map() : extract(P); for (const [k, v] of acc) { if (v == null) m.delete(k); else m.set(k, v); } return rebuild(Object.assign({}, P), m); };
+  const view = KP.P.view; let P; try { P = KP.normalize(Object.assign(patch(KP.P), { view })); } catch (e) { console.warn(e); return false; } KP.P = P; P.view = view;
   if (fresh) { fresh = false; KP.clearHist(); KP.views._scrolled = false; }
   else for (const L of [KP.hist.undo, KP.hist.redo]) for (let i = 0; i < L.length; i++) { try { L[i] = JSON.stringify(patch(JSON.parse(L[i]))); } catch (e) { } }
   KP.schedule(); base = extract(KP.P); KP.render(); KP.app.autosave(); return true;
@@ -122,9 +131,9 @@ async function relayOut(env) {
 CO.stats = { tx: 0, rx: 0, bad: 0 };
 async function relayIn(bytes) { if (!CO.room) return; CO.stats.rx++; const env = await open(bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes)); if (env) receive(env, 'relay'); else CO.stats.bad++; }
 function receive(env, via) {
-  if (!env || !env.i || seen.has(env.i) || env.f === KP.me().id) return; seen.add(env.i); if (seen.size > 5000) seen.clear();
+  if (!KP.isObj(env) || !KP.goodId(env.i) || !KP.goodId(env.f) || seen.has(env.i) || env.f === KP.me().id) return; seen.add(env.i); if (seen.size > 5000) seen.clear();
   if (env.to && env.to !== KP.me().id) return;
-  if (env.t === 'ck') { let c = chunks.get(env.id); if (!c) { c = []; chunks.set(env.id, c); } c[env.k] = env.d; if (c.filter(x => x != null).length === env.n) { chunks.delete(env.id); try { receive(JSON.parse(c.join('')), via); } catch (e) { } } return; }
+  if (env.t === 'ck') { if (!KP.goodId(env.id) || typeof env.d !== 'string' || !Number.isInteger(env.n) || env.n < 1 || env.n > 5000 || !Number.isInteger(env.k) || env.k < 0 || env.k >= env.n) return; if (chunks.size > 200) chunks.clear(); let c = chunks.get(env.id); if (!c) { c = []; chunks.set(env.id, c); } c[env.k] = env.d; if (c.filter(x => x != null).length === env.n) { chunks.delete(env.id); try { receive(JSON.parse(c.join('')), via); } catch (e) { } } return; }
   handle(env, via);
 }
 
@@ -134,9 +143,9 @@ const peerOf = (id, info) => { let p = CO.peers.get(id); if (!p) { p = { id, nam
 function handle(env, via) {
   const me = KP.me(); if (env.t === 'hello' && env.j && CO.peers.has(env.f) && !CO.peers.get(env.f).isNew) { const o = CO.peers.get(env.f); try { o.pc && o.pc.close(); } catch (e) { } CO.peers.delete(env.f); } // ktoś wrócił po odświeżeniu
   const p = peerOf(env.f);
-  if (env.n !== undefined) Object.assign(p, { name: String(env.n || '?').slice(0, 40), color: /^#[0-9a-f]{3,8}$/i.test(env.c) ? env.c : '#94a3b8', sel: typeof env.s === 'string' ? env.s : null });
+  if (env.n !== undefined) Object.assign(p, { name: String(env.n || '?').slice(0, 40), color: /^#[0-9a-f]{3,8}$/i.test(env.c) ? env.c : '#94a3b8', sel: KP.safeId(env.s) || null });
   if (p.isNew) { p.isNew = false; send(p, { t: 'hello', n: me.name, c: me.color, s: KP.views.sel }); send(p, { t: 'ops', items: fullState(), full: 1 }); if (!CO.forceRelay && me.id < p.id) startRtc(p, true); KP.ui.toast('👋 ' + t(`${p.name} dołącza do projektu`, `${p.name} joined the project`)); }
-  if (env.t === 'ops') { const it = env.items || []; if (CO.busy()) queue.push(it); else applyItems(it); if (env.full) CO.synced = true; }
+  if (env.t === 'ops') { const it = Array.isArray(env.items) ? env.items : []; if (CO.busy()) queue.push(it); else applyItems(it); if (env.full) CO.synced = true; }
   if (env.t === 'sdp') rtcSdp(p, env.d); if (env.t === 'ice') { if (p.pc) p.pc.addIceCandidate(env.c).catch(() => { }); }
   if (env.t === 'bye') { drop(p); }
   CO.renderPeers();
@@ -151,7 +160,7 @@ function startRtc(p, offerer) {
   else pc.ondatachannel = e => setup(e.channel);
 }
 async function rtcSdp(p, d) {
-  if (CO.forceRelay) return;
+  if (CO.forceRelay || !KP.isObj(d)) return;
   if (d.type === 'offer') { if (p.pc) { try { p.pc.close(); } catch (e) { } p.pc = null; } startRtc(p, false); await p.pc.setRemoteDescription(d); const a = await p.pc.createAnswer(); await p.pc.setLocalDescription(a); send(p, { t: 'sdp', d: p.pc.localDescription.toJSON() }, true); }
   else if (p.pc) await p.pc.setRemoteDescription(d).catch(() => { });
 }
@@ -205,13 +214,13 @@ CO.renderPeers = () => {
   const box = $('#peers'); if (!box) return; const me = KP.me();
   if (!CO.room) { box.innerHTML = ''; box.style.display = 'none'; $('#collabBtn') && $('#collabBtn').classList.remove('live'); KP.ui.status && KP.ui.status(); return; }
   const st = CO.status(); box.style.display = '';
-  box.innerHTML = `<span class="pe me" style="background:${esc(me.color)}" title="${esc(me.name)} (${t('ty', 'you')})">${esc(KP.initials(me.name))}</span>` + [...CO.peers.values()].map(p => `<span class="pe ${p.via}" style="background:${esc(p.color)}" title="${esc(p.name)} · ${p.via === 'p2p' ? t('połączenie bezpośrednie 🔒', 'direct connection 🔒') : t('przez przekaźnik 🔒', 'via relay 🔒')}">${esc(KP.initials(p.name))}</span>`).join('') + `<span class="pe-st${st.brokers || CO.room.bc ? '' : ' bad'}" title="${t('Połączenie z przekaźnikiem', 'Relay connection')}: ${st.brokers}/${CO.room.mq.length}">${st.brokers ? '●' : '○'}</span>`;
+  box.innerHTML = `<span class="pe me" style="background:${color(me.color, '#475569')}" title="${esc(me.name)} (${t('ty', 'you')})">${esc(KP.initials(me.name))}</span>` + [...CO.peers.values()].map(p => `<span class="pe ${p.via}" style="background:${color(p.color, '#94a3b8')}" title="${esc(p.name)} · ${p.via === 'p2p' ? t('połączenie bezpośrednie 🔒', 'direct connection 🔒') : t('przez przekaźnik 🔒', 'via relay 🔒')}">${esc(KP.initials(p.name))}</span>`).join('') + `<span class="pe-st${st.brokers || CO.room.bc ? '' : ' bad'}" title="${t('Połączenie z przekaźnikiem', 'Relay connection')}: ${st.brokers}/${CO.room.mq.length}">${st.brokers ? '●' : '○'}</span>`;
   $('#collabBtn') && $('#collabBtn').classList.add('live'); CO.marks(); KP.ui.status && KP.ui.status();
 };
 /** obwódki zadań zaznaczonych przez innych */
 CO.marks = () => {
   document.querySelectorAll('.peer-mark').forEach(el => { el.classList.remove('peer-mark'); el.style.removeProperty('--peer'); el.removeAttribute('data-peer'); });
   if (!CO.room) return;
-  for (const p of CO.peers.values()) { if (!p.sel) continue; document.querySelectorAll(`.g-row[data-id="${p.sel}"], .kb-card[data-id="${p.sel}"], .cal-t[data-id="${p.sel}"]`).forEach(el => { el.classList.add('peer-mark'); el.style.setProperty('--peer', p.color); el.dataset.peer = p.name; }); }
+  for (const p of CO.peers.values()) { if (!p.sel) continue; const id = CSS.escape(p.sel); document.querySelectorAll(`.g-row[data-id="${id}"], .kb-card[data-id="${id}"], .cal-t[data-id="${id}"]`).forEach(el => { el.classList.add('peer-mark'); el.style.setProperty('--peer', color(p.color, '#94a3b8')); el.dataset.peer = p.name; }); }
 };
 })();
