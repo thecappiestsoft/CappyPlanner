@@ -102,12 +102,13 @@ Adres `index.html?template=trip&view=kanban&lang=en&dark=1` otwiera wybrany przy
 
 Czysty JavaScript bez bibliotek i bez kroku budowania.
 
-- `js/util.js`: tekst, ZIP, kompresja, pobieranie
+- `js/kapi-office.js`: wspólny moduł KapiOffice (DOCX, PDF, PPTX, XLSX, ZIP, BMP, druk); nie zmieniać w aplikacji
+- `js/util.js`: tekst, pobieranie
 - `js/model.js`: daty jako numery dni, dni robocze i święta, zadania, grupy, harmonogram zależności, ścieżka krytyczna, historia
 - `js/templates.js`: przykłady (daty liczone od najbliższego poniedziałku)
 - `js/gantt.js`: wykres Gantta: oś czasu, paski, strzałki zależności, eksport SVG
 - `js/views.js`: widoki Gantt, Kanban i Kalendarz, przeciąganie myszą
-- `js/office.js`: rasteryzacja, PDF, DOCX (z tabelami), PPTX
+- `js/office.js`: podłączenie KapiOffice do aplikacji
 - `js/io.js`: eksporty, importy, druk
 - `js/collab.js`: „kim jestem”, wersje zmian (LWW), szyfrowanie, minimalny klient MQTT przez WebSocket, WebRTC, uczestnicy
 - `js/ui.js`: menu, panel zadania i projektu, okna (także „Kim jestem” i „Wspólna praca”), klawiatura
