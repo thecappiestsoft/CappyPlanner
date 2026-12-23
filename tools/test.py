@@ -46,6 +46,9 @@ with sync_playwright() as p:
       return [KP.n2d(C.get(b.id).s), KP.n2d(C.get(c.id).s), cr.has(a.id) && cr.has(b.id) && cr.has(c.id), cr.has(x.id), KP.wouldCycle(c.id, a.id)];""")
     ok(r == ['2027-03-08', '2027-03-10', True, False, True], f'zależności przesuwają zadania, ścieżka krytyczna, wykrywanie pętli {r}')
 
+    n = len(errs); r = E("const w = () => new Promise(f => setTimeout(f, 90)), out = []; KP.app.newProject(null); await w(); out.push(KP.views.sel === KP.P.tasks[0].id); KP.app.newProject(null); KP.P.tasks = []; KP.render(); await w(); out.push(KP.views.sel); KP.app.newProject(null); KP.app.newProject(KP.template('school')); await w(); out.push(KP.views.sel); return out;")
+    ok(r == [True, None, None] and len(errs) == n, f'pusty projekt zaznacza pierwsze zadanie, ale nie w projekcie otwartym zaraz po nim {r}')
+
     print('2. Przykłady')
     r = E("""const out = []; for (const tp of KP.TEMPLATES) { KP.app.newProject(tp); const g = KP.gantt.svg({}), k = KP.io.kanbanSVG({}); out.push([tp.id, KP.P.tasks.length, /NaN|undefined|Infinity/.test(g + k), KP.P.tasks.filter(t => (t.deps || []).length).length]); } return out;""")
     ok(all(not x[2] and x[1] >= 8 for x in r), 'przykłady bez błędów: ' + ', '.join(f'{x[0]}({x[1]} zad., {x[3]} zależn.)' for x in r))
