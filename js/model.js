@@ -1,7 +1,7 @@
 /* KapiPlanner · model: daty i dni robocze, święta, zadania, zależności, harmonogram, ścieżka krytyczna, historia */
 'use strict';
 (function () {
-const { t, uid, deep } = KP;
+const { t, uid, deep, plain, isObj, text, oneOf, safeId, color, uniqueIds } = KP;
 KP.FORMAT = 'KapiPlanner'; KP.VERSION = 1; KP.EXT = '.KapiPlanner';
 
 /* ---------- daty (numer dnia od 1970-01-01, UTC) ---------- */
@@ -61,7 +61,7 @@ KP.depth = tk => { let d = 0, p = tk.parent, k = 0; while (p && k++ < 50) { d++;
 /** wyliczone wartości: s, e (numery dni), dur, progress (dla grup – z podzadań) */
 KP.calc = () => {
   const C = new Map(); const T = KP.P.tasks;
-  for (const tk of T) { const s = KP.nextWork(KP.d2n(tk.start)); C.set(tk.id, { s, e: tk.ms ? s : KP.endOf(s, Math.max(1, tk.dur | 0)), dur: tk.ms ? 0 : Math.max(1, tk.dur | 0), progress: tk.progress || 0, group: false }); }
+  for (const tk of T) { const s = KP.nextWork(KP.d2n(tk.start)); C.set(tk.id, { s, e: tk.ms ? s : KP.endOf(s, Math.max(1, tk.dur | 0)), dur: tk.ms ? 0 : Math.max(1, tk.dur | 0), progress: +tk.progress || 0, group: false }); }
   const order = [...T].sort((a, b) => KP.depth(b) - KP.depth(a));
   for (const tk of order) { const ch = T.filter(x => x.parent === tk.id); if (!ch.length) continue; const cs = ch.map(x => C.get(x.id)); const c = C.get(tk.id); c.group = true; c.s = Math.min(...cs.map(x => x.s)); c.e = Math.max(...cs.map(x => x.e)); c.dur = KP.workBetween(c.s, c.e); const w = cs.reduce((a, x) => a + Math.max(1, x.dur), 0); c.progress = Math.round(cs.reduce((a, x) => a + x.progress * Math.max(1, x.dur), 0) / w); }
   return C;
@@ -114,14 +114,44 @@ KP.setCol = (tk, colId) => { const c = KP.col(colId); const first = KP.P.columns
 KP.setProgress = (tk, v) => { tk.progress = Math.max(0, Math.min(100, Math.round(v))); const d = KP.doneCol(); const first = KP.P.columns[0]; if (tk.progress >= 100) tk.col = d.id; else if (tk.col === d.id) tk.col = (KP.P.columns[1] || first).id; else if (tk.progress > 0 && tk.col === first.id && KP.P.columns.length > 2) tk.col = KP.P.columns[1].id; };
 
 /* ---------- normalizacja ---------- */
+const day = s => { const n = KP.d2n(text(s)); return isFinite(n) ? KP.n2d(n) : ''; };
+const refs = v => (Array.isArray(v) ? v.map(safeId).filter(Boolean) : []);
+const flags = (x, ...keys) => { for (const k of keys) if (k in x) x[k] = !!x[k]; };
+/** czyszczenie pojedynczych elementów projektu: z pliku i z każdej zmiany od współpracujących osób; null = nie da się użyć */
+const CL = KP.clean = {
+  t: v => {
+    const x = plain(v); if (!isObj(x)) return null; x.id = safeId(x.id); x.start = day(x.start); if (!x.id || !x.start) return null;
+    x.name = text(x.name); flags(x, 'ms', 'collapsed', 'ckSync'); x.dur = Math.min(9999, Math.max(x.ms ? 0 : 1, x.dur | 0)); x.progress = Math.max(0, Math.min(100, +x.progress || 0));
+    x.deps = refs(x.deps); x.who = refs(x.who); x.col = safeId(x.col); if ('parent' in x && !(x.parent = safeId(x.parent))) delete x.parent;
+    x.prio = oneOf(x.prio, ['low', 'mid', 'high'], 'mid'); x.notes = text(x.notes); x.tags = Array.isArray(x.tags) ? x.tags.map(g => text(g)).filter(Boolean) : [];
+    x.check = Array.isArray(x.check) ? x.check.filter(isObj).map(c => Object.assign(c, { t: text(c.t), done: !!c.done })) : [];
+    if ('ord' in x && typeof x.ord !== 'number') delete x.ord; if ('color' in x && !color(x.color)) delete x.color;
+    if ('ed' in x) { if (isObj(x.ed)) x.ed = { n: text(x.ed.n), c: color(x.ed.c), at: text(x.ed.at) }; else delete x.ed; }
+    return x;
+  },
+  p: v => { const x = plain(v); if (!isObj(x) || !(x.id = safeId(x.id))) return null; x.name = text(x.name); x.color = color(x.color, '#475569'); return x; },
+  c: v => { const x = plain(v); if (!isObj(x) || !(x.id = safeId(x.id))) return null; x.name = text(x.name); x.color = color(x.color, '#64748b'); flags(x, 'done'); if ('wip' in x && !((x.wip = x.wip | 0) > 0)) delete x.wip; return x; },
+  k: v => { const x = plain(v); if (!isObj(x) || !(x.id = safeId(x.id))) return null; x.task = safeId(x.task); for (const f of ['who', 'by', 'at', 'text']) x[f] = text(x[f]); x.c = color(x.c); return x; },
+  /** ustawienia projektu; niepoprawne pola pomijamy */
+  m: v => {
+    const o = isObj(v) ? v : {}, r = {}; if ('title' in o && typeof o.title !== 'object') r.title = text(o.title); if (day(o.start)) r.start = day(o.start);
+    if (Array.isArray(o.workdays)) { const w = [...new Set(o.workdays.filter(n => Number.isInteger(n) && n >= 0 && n <= 6))]; if (w.length) r.workdays = w; }
+    if (Array.isArray(o.holidays)) r.holidays = plain(o.holidays).filter(h => isObj(h) && day(h.d)).map(h => Object.assign(h, { d: day(h.d), n: text(h.n) }));
+    return r;
+  },
+};
+const items = (L, f) => uniqueIds((Array.isArray(L) ? L : []).map(f).filter(Boolean));
 KP.normalize = P => {
   if (!P || P.format !== KP.FORMAT || !Array.isArray(P.tasks)) throw new Error(t('To nie jest plik KapiPlanner.', 'This is not a KapiPlanner file.'));
-  const d = KP.newProject(); P = Object.assign(d, P, { view: Object.assign(d.view, P.view || {}) });
-  if (!Array.isArray(P.columns) || !P.columns.length) P.columns = d.columns; if (!Array.isArray(P.people)) P.people = []; if (!Array.isArray(P.comments)) P.comments = [];
+  const d = KP.newProject(); const keep = { title: d.title, start: d.start, workdays: d.workdays, holidays: d.holidays }, own = d.columns; const src = plain(P);
+  P = Object.assign(d, src, keep, CL.m(src), { format: KP.FORMAT, version: +src.version || KP.VERSION });
+  const v = isObj(src.view) ? src.view : {}; v.tab = oneOf(v.tab, ['gantt', 'kanban', 'cal'], 'gantt'); v.zoom = oneOf(v.zoom, ['day', 'week', 'month'], 'day'); v.crit = !!v.crit; flags(v, 'narrow');
+  if (!(Array.isArray(v.cal) && Number.isInteger(v.cal[0]) && Math.abs(v.cal[0]) < 1e4 && oneOf(v.cal[1], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], -1) >= 0)) delete v.cal; P.view = v;
+  if ('room' in P && !/^[\w-]{1,64}$/.test(text(P.room))) delete P.room;
+  P.columns = items(P.columns, CL.c); if (!P.columns.length) P.columns = own; P.people = items(P.people, CL.p); P.tasks = items(P.tasks, CL.t); P.comments = items(P.comments, CL.k);
   const ids = new Set(P.tasks.map(x => x.id)); const cols = new Set(P.columns.map(c => c.id)); const ppl = new Set(P.people.map(x => x.id));
-  P.tasks = P.tasks.filter(x => x && x.id && isFinite(KP.d2n(x.start))).map(x => Object.assign({ progress: 0, deps: [], who: [], tags: [], check: [], notes: '', prio: 'mid' }, x, { dur: Math.max(x.ms ? 0 : 1, x.dur | 0) }));
-  for (const x of P.tasks) { x.deps = (x.deps || []).filter(i => ids.has(i) && i !== x.id); x.who = (x.who || []).filter(i => ppl.has(i)); if (!cols.has(x.col)) x.col = P.columns[0].id; if (x.parent && !ids.has(x.parent)) delete x.parent; }
-  P.comments = P.comments.filter(c => c && c.id && ids.has(c.task));
+  for (const x of P.tasks) { x.deps = x.deps.filter(i => ids.has(i) && i !== x.id); x.who = x.who.filter(i => ppl.has(i)); if (!cols.has(x.col)) x.col = P.columns[0].id; if (x.parent && !ids.has(x.parent)) delete x.parent; }
+  P.comments = P.comments.filter(c => ids.has(c.task));
   return P;
 };
 
@@ -130,7 +160,7 @@ KP.hist = { undo: [], redo: [] };
 const snap = () => JSON.stringify(Object.assign({}, KP.P, { view: null }));
 KP.pushHist = () => { KP.hist.undo.push(snap()); if (KP.hist.undo.length > 120) KP.hist.undo.shift(); KP.hist.redo = []; };
 KP.clearHist = () => { KP.hist.undo = []; KP.hist.redo = []; };
-const restore = s => { const v = KP.P.view; KP.P = JSON.parse(s); KP.P.view = v; };
+const restore = s => { const v = KP.P.view; KP.P = KP.normalize(JSON.parse(s)); KP.P.view = v; };
 KP.undo = () => { if (!KP.hist.undo.length) return false; KP.hist.redo.push(snap()); restore(KP.hist.undo.pop()); return true; };
 KP.redo = () => { if (!KP.hist.redo.length) return false; KP.hist.undo.push(snap()); restore(KP.hist.redo.pop()); return true; };
 let lastKey = '', lastAt = 0;

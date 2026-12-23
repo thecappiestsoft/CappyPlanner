@@ -121,6 +121,7 @@ Czysty JavaScript bez bibliotek i bez kroku budowania.
   - Kanban (przeciąganie kart, WIP), kalendarz,
   - druk czarno-biały, wszystkie eksporty, importy (CSV, MS Project, GanttProject, Trello), LibreOffice,
   - „kim jestem”, komentarze, wspólna praca dwóch przeglądarek (WebRTC i tryb przekaźnika, jednoczesne zmiany, cofanie, powrót po odświeżeniu) z lokalnym brokerem `tools/mqtt_broker.py`
+- `tools/safe-test.js` (`node tools/safe-test.js`, Chrome albo Edge): dane z pliku, importu, pamięci przeglądarki, adresu i od współpracujących osób nie mogą stać się kodem
 - `tools/bundle.js`: wersja w jednym pliku `dist/KapiPlanner.html`
 
 ```

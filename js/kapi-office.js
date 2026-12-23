@@ -1,4 +1,4 @@
-/* KapiOffice 1.0.0 · wspólny eksport aplikacji Kapi: DOCX, PDF, PPTX, XLSX, ZIP, BMP i druk. Bez zależności, działa offline i z file://.
+/* KapiOffice 1.0.1 · wspólny eksport aplikacji Kapi: DOCX, PDF, PPTX, XLSX, ZIP, BMP i druk. Bez zależności, działa offline i z file://.
    https://github.com/thecappiestsoft/KapiOffice · licencja MIT · © 2026 CappySoft.pl
    Ten plik jest kopią modułu. Nie zmieniaj go w aplikacji: popraw KapiOffice i podmień kopię przez tools/podmien.js.
 
@@ -6,9 +6,9 @@
    const { makeZip, readZip } = KapiOffice.zip; */
 'use strict';
 (function (root) {
-const VERSION = '1.0.0';
-const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-const xesc = s => esc(s).replace(/'/g, '&apos;').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '');
+const VERSION = '1.0.1';
+const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+const xesc = s => esc(s).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '');
 
 /* ============ CRC32, ZIP i kompresja ============ */
 const CRC_T = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
@@ -158,7 +158,7 @@ O.docx = (title, blocks) => {
 /** slides: [{ title, color, image: {png, w, h}, bullets: [{ text, lvl }] }] */
 O.pptx = (title, slides) => {
   const SW = 12192000, SH = 6858000; const files = []; const lang = getLang() === 'en' ? 'en-US' : 'pl-PL';
-  const hexc = c => String(c || '#312e81').replace('#', '').toUpperCase();
+  const hexc = v => { const c = String(v); return (/^#[0-9a-f]{6}$/i.test(c) ? c : /^#[0-9a-f]{3}$/i.test(c) ? c.replace(/[0-9a-f]/gi, '$&$&') : '#312e81').slice(1).toUpperCase(); }; // tylko pełny kolor, niczego innego nie wpuszczamy do XML
   slides.forEach((s, i) => {
     const n = i + 1; let tree = GRP;
     tree += `<p:sp><p:nvSpPr><p:cNvPr id="2" name="Title"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="457200" y="260000"/><a:ext cx="${SW - 914400}" cy="760000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></p:spPr><p:txBody><a:bodyPr wrap="square" anchor="ctr"/><a:lstStyle/><a:p><a:r><a:rPr lang="${lang}" sz="3200" b="1"><a:solidFill><a:srgbClr val="${hexc(s.color)}"/></a:solidFill></a:rPr><a:t>${xesc(s.title)}</a:t></a:r></a:p></p:txBody></p:sp>`;
