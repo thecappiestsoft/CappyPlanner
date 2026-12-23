@@ -14,7 +14,7 @@ APP.newProject = (tpl, device) => {
   if (KP.collab.room) KP.collab.leave();
   let P; if (tpl) P = tpl.make(); else { P = KP.newProject(); KP.P = P; P.people = [{ id: 'p1', name: t('Ja', 'Me'), color: '#ea580c' }]; P.tasks.push(KP.newTask(t('Pierwsze zadanie', 'First task'), KP.d2n(P.start), 3, { who: ['p1'] })); }
   KP.P = KP.normalize(P); APP.handle = null; KP.clearHist(); KP.views.sel = null; KP.views.selDep = null; KP.views._scrolled = false; KP.views.filter = { q: '', who: '' }; $('#fQ').value = '';
-  KP.collab.reset(); KP.render(); APP.autosave(); if (!tpl) setTimeout(() => KP.views.select(KP.P.tasks[0].id), 30);
+  KP.collab.reset(); KP.render(); APP.autosave(); if (!tpl) { const Q = KP.P, id = Q.tasks[0].id; setTimeout(() => { if (KP.P === Q && KP.task(id)) KP.views.select(id); }, 30); } // w tym czasie mógł się otworzyć inny projekt
 };
 APP.loadProject = (obj, name) => {
   try { obj = KP.normalize(obj); } catch (e) { KP.ui.toast('⛔ ' + e.message, 'err'); return; }
