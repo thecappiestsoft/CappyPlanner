@@ -1,4 +1,4 @@
-/* KapiPlanner · gotowe przykłady (daty od najbliższego poniedziałku) */
+/* CappyPlanner · gotowe przykłady (daty od najbliższego poniedziałku) */
 'use strict';
 (function () {
 const { t, uid } = KP;
@@ -74,7 +74,7 @@ KP.TEMPLATES = [
     [t('Egzamin!', 'Exam day!'), 28, 0, { ms: true, dep: [10], prio: 'high' }],
   ]) },
   { id: 'web', icon: '🌐', name: () => t('Strona WWW (Kanban)', 'Website (Kanban)'), make: () => { const P = build(t('Strona koła informatycznego', 'Coding club website'), [['Ola', '#db2777'], ['Kuba', '#2563eb'], ['Zosia', '#16a34a']], [
-    [t('Makieta w KapiMockup', 'Mockup in KapiMockup'), 0, 2, { p: 100, who: [0], tags: ['design'] }],
+    [t('Makieta w CappyMockup', 'Mockup in CappyMockup'), 0, 2, { p: 100, who: [0], tags: ['design'] }],
     [t('Logo z kapibarą', 'Capybara logo'), 0, 3, { p: 100, who: [2], tags: [t('grafika', 'art')] }],
     [t('Szablon HTML + CSS', 'HTML + CSS template'), 2, 4, { p: 60, who: [1], dep: [0], tags: ['kod'] }],
     [t('Galeria zdjęć', 'Photo gallery'), 6, 3, { p: 30, who: [1], dep: [2], tags: ['kod'] }],

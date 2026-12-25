@@ -32,7 +32,7 @@ const tour = T => T.ev(`(async()=>{window.__zle=0;const w=ms=>new Promise(r=>set
  if(/obcy\\.test/.test(document.body.innerHTML.replace(/<input[^>]*>|<textarea[\\s\\S]*?<\\/textarea>/g,'').replace(/&lt;[\\s\\S]*?&gt;/g,''))&&/url\\(/.test([...document.querySelectorAll('[style]')].map(e=>e.getAttribute('style')).join()))out.push('obcy adres w stylu');
  return [...new Set(out)]})()`);
 const quiet = async (T, ok, what) => { const r = await tour(T); ok(!r.length, what + (r.length ? ' | uruchomiło się lub popsuło: ' + r.join(', ').slice(0, 400) : '')); };
-const file = (T, o) => T.ev(`KP.io.openFile(new File([typeof ${o}==='string'?${o}:JSON.stringify(${o})],'x.KapiPlanner'))`);
+const file = (T, o) => T.ev(`KP.io.openFile(new File([typeof ${o}==='string'?${o}:JSON.stringify(${o})],'x.CappyPlanner'))`);
 
 run(ROOT, {
   async plik(b, ok) {
@@ -40,7 +40,7 @@ run(ROOT, {
     ok(await T.ev(`(()=>{const [g,a,b,m]=KP.P.tasks,p=KP.P;return a.parent===g.id&&b.parent===g.id&&b.deps[0]===a.id&&m.deps[0]===b.id&&a.who[0]===p.people[0].id&&a.col===p.columns[0].id&&b.col===p.columns[1].id&&p.comments.length===1&&p.comments[0].task===a.id})()`), 'zmienione identyfikatory: rodzice, zależności, osoby, kolumny i komentarze nadal pasują');
     ok(await T.ev(`(()=>{const a=JSON.stringify(KP.P.tasks);const q=KP.normalize(JSON.parse(KP.app.serialize()));return JSON.stringify(q.tasks)===a})()`), 'ponowne otwarcie niczego już nie zmienia');
     await T.reload(); await T.until('window.KP&&KP.P'); await quiet(T, ok, 'po odświeżeniu (pamięć przeglądarki)');
-    await T.ev(`KP.io.openFile(new File(['{"format":"KapiPlanner","tasks":[{"id":"__proto__","name":"P","start":"2027-03-01","dur":1,"__proto__":{"zle":1}},{"id":"constructor","name":"K","start":"2027-03-02","dur":1,"deps":["__proto__"]}],"__proto__":{"zle":1},"view":{"__proto__":{"zle":1}}}'],'p.KapiPlanner'))`); await wait(120);
+    await T.ev(`KP.io.openFile(new File(['{"format":"KapiPlanner","tasks":[{"id":"__proto__","name":"P","start":"2027-03-01","dur":1,"__proto__":{"zle":1}},{"id":"constructor","name":"K","start":"2027-03-02","dur":1,"deps":["__proto__"]}],"__proto__":{"zle":1},"view":{"__proto__":{"zle":1}}}'],'p.CappyPlanner'))`); await wait(120);
     ok(await T.ev(`({}).zle===undefined&&KP.P.zle===undefined&&KP.P.view.zle===undefined&&KP.P.tasks.length===2&&KP.P.tasks.every(x=>x.zle===undefined)&&KP.P.tasks[1].deps[0]===KP.P.tasks[0].id`), 'klucze typu __proto__ nie zmieniają obiektów');
   },
   async wstawianie(b, ok) { // drugi poziom: nawet dane, które ominęły sprawdzanie na wejściu, są zabezpieczone przy wstawianiu

@@ -1,4 +1,4 @@
-/* KapiPlanner · widoki: Gantt (interaktywny), Kanban (przeciąganie kart), Kalendarz; zaznaczanie, klawiatura */
+/* CappyPlanner · widoki: Gantt (interaktywny), Kanban (przeciąganie kart), Kalendarz; zaznaczanie, klawiatura */
 'use strict';
 (function () {
 const { t, esc, $, $$, F, color } = KP;

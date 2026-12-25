@@ -1,4 +1,4 @@
-"""Testy KapiPlanner w prawdziwej przeglądarce (Playwright + Chromium).
+"""Testy CappyPlanner w prawdziwej przeglądarce (Playwright + Chromium).
 Użycie: python3 tools/test.py [--out katalog]
 Sprawdza: model (dni robocze, święta, harmonogram, ścieżka krytyczna), przykłady, Gantt (mysz: przesuwanie, długość,
 postęp, zależności), klawiaturę, grupy, Kanban (przeciąganie kart), kalendarz, panel zadania, cofanie, druk
@@ -158,7 +158,7 @@ with sync_playwright() as p:
         with open(files[key], 'rb') as fh: data = list(fh.read())
         return E(f"KP.app.newProject(null); const f = new File([new Uint8Array({json.dumps(data)})], '{name}'); await KP.io.openFile(f); const C = KP.calc(); return [KP.P.tasks.length, KP.P.tasks.filter(t => (t.deps || []).length).length, KP.P.people.length, KP.P.tasks.filter(t => t.parent).length, KP.n2d(Math.min(...KP.P.tasks.map(t => C.get(t.id).s)))];")
     ref = E("KP.app.newProject(KP.template('school')); const C = KP.calc(); return [KP.P.tasks.length, KP.P.tasks.filter(t => (t.deps || []).length).length, KP.P.people.length, KP.P.tasks.filter(t => t.parent).length, KP.n2d(Math.min(...KP.P.tasks.map(t => C.get(t.id).s)))];")
-    r = openf('kpl', 'x.KapiPlanner'); ok(r == ref, f'ponowne otwarcie .KapiPlanner {r}')
+    r = openf('kpl', 'x.CappyPlanner'); ok(r == ref, f'ponowne otwarcie .CappyPlanner {r}')
     r = openf('csv', 'x.csv'); ok(r[0] == ref[0] and r[1] == ref[1] and r[2] == ref[2] and r[3] == ref[3], f'import CSV {r} ~ {ref}')
     r = openf('msp', 'x.xml'); ok(r[0] == ref[0] and r[1] == ref[1] and r[3] == ref[3] and r[4] == ref[4], f'import MS Project {r}')
     r = openf('gan', 'x.gan'); ok(r[0] == ref[0] and r[1] == ref[1] and r[3] == ref[3], f'import GanttProject {r}')

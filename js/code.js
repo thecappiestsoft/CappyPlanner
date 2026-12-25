@@ -1,10 +1,10 @@
-/* KapiPlanner · krótki kod i QR do wspólnej pracy (dodatek do collab.js, który działa bez zmian).
+/* CappyPlanner · krótki kod i QR do wspólnej pracy (dodatek do collab.js, który działa bez zmian).
    QR niesie zwykły link do pokoju. Krótkiego kodu nie da się zamienić na klucz, więc karta, która go pokazuje, otwiera
-   osobny, zaszyfrowany pokój KapiRoom i podaje w nim ten sam link osobom, które wpiszą kod. Kod działa, dopóki ta karta jest otwarta. */
+   osobny, zaszyfrowany pokój CappyRoom i podaje w nim ten sam link osobom, które wpiszą kod. Kod działa, dopóki ta karta jest otwarta. */
 'use strict';
 (function () {
-const A = window.KP, { t } = A, CO = A.collab, KR = window.KapiRoom;
-const KEY = 'kp', HOME = 'https://app.cappysoft.pl/KapiPlanner/', LINK = /#kp=[\w-]{6,40}\.[\w-]{16,64}$/;
+const A = window.KP, { t } = A, CO = A.collab, KR = window.CappyRoom;
+const KEY = 'kp', HOME = 'https://app.cappysoft.pl/CappyPlanner/', LINK = /#kp=[\w-]{6,40}\.[\w-]{16,64}$/;
 const CODE = CO.code = { room: null, busy: false };
 const cfg = () => { const own = (A.prefs.brokers || []).filter(Boolean); return Object.assign({ app: 'kapiplanner', joinUrl: HOME, lang: A.lang, nicks: 'generated', rtc: false }, /^https?:$/.test(location.protocol) ? { joinUrl: location.href.split(/[?#]/)[0] } : {}, own.length ? { brokers: own } : {}); };
 const hash = () => { const m = LINK.exec(CO.link()); return m ? m[0] : ''; };

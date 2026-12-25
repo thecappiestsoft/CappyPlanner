@@ -1,4 +1,4 @@
-/* KapiPlanner · wykres Gantta: geometria, rysowanie (ekran i eksport), przeciąganie pasków, zależności */
+/* CappyPlanner · wykres Gantta: geometria, rysowanie (ekran i eksport), przeciąganie pasków, zależności */
 'use strict';
 (function () {
 const { t, esc, $, F, color } = KP;

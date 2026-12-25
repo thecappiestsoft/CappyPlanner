@@ -1,4 +1,4 @@
-"""Malutki broker MQTT 3.1.1 przez WebSocket – tylko do testów współpracy KapiPlanner (QoS 0, bez zapisywania wiadomości).
+"""Malutki broker MQTT 3.1.1 przez WebSocket – tylko do testów współpracy CappyPlanner (QoS 0, bez zapisywania wiadomości).
 Użycie w testach: from mqtt_broker import start; port = start()"""
 import socket, threading, hashlib, base64, struct
 

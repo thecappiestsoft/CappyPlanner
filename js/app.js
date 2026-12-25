@@ -1,4 +1,4 @@
-/* KapiPlanner · aplikacja: start, zapis i odczyt .KapiPlanner, autozapis, ostatnie projekty, język, motyw */
+/* CappyPlanner · aplikacja: start, zapis i odczyt .CappyPlanner, autozapis, ostatnie projekty, język, motyw */
 'use strict';
 (function () {
 const { t, $ } = KP;
@@ -21,15 +21,15 @@ APP.loadProject = (obj, name) => {
   if (KP.collab.room) KP.collab.leave(); KP.P = obj; KP.schedule(); KP.collab.reset(); KP.clearHist(); APP.handle = APP.handle || null; KP.views.sel = null; KP.views.selDep = null; KP.views._scrolled = false; KP.views.filter = { q: '', who: '' }; $('#fQ').value = ''; KP.render();
   APP.autosave(); APP.addRecent(); if (name) KP.ui.toast('📂 ' + t('Otwarto', 'Opened') + ': ' + name);
 };
-const serialize = () => JSON.stringify(Object.assign({}, KP.P, { format: KP.FORMAT, version: KP.VERSION, app: 'KapiPlanner 1.0 – CappySoft.pl', modified: new Date().toISOString() }));
+const serialize = () => JSON.stringify(Object.assign({}, KP.P, { format: KP.FORMAT, version: KP.VERSION, app: 'CappyPlanner 1.0 – CappySoft.pl', modified: new Date().toISOString() }));
 APP.serialize = serialize;
 APP.save = async (asNew) => {
   const data = serialize(); const name = KP.safeName(KP.P.title) + KP.EXT;
-  if (window.showSaveFilePicker) { try { if (!APP.handle || asNew) APP.handle = await showSaveFilePicker({ suggestedName: name, types: [{ description: 'KapiPlanner', accept: { 'application/json': [KP.EXT] } }] }); const w = await APP.handle.createWritable(); await w.write(data); await w.close(); KP.ui.toast('💾 ' + t('Zapisano', 'Saved') + ': ' + APP.handle.name); APP.addRecent(); return; } catch (e) { if (e && e.name === 'AbortError') return; APP.handle = null; } }
+  if (window.showSaveFilePicker) { try { if (!APP.handle || asNew) APP.handle = await showSaveFilePicker({ suggestedName: name, types: [{ description: 'CappyPlanner', accept: { 'application/json': [KP.EXT] } }] }); const w = await APP.handle.createWritable(); await w.write(data); await w.close(); KP.ui.toast('💾 ' + t('Zapisano', 'Saved') + ': ' + APP.handle.name); APP.addRecent(); return; } catch (e) { if (e && e.name === 'AbortError') return; APP.handle = null; } }
   KP.download(name, data, 'application/json'); APP.addRecent(); KP.ui.toast('💾 ' + t('Pobrano plik', 'Downloaded') + ': ' + name);
 };
 APP.open = async () => {
-  if (window.showOpenFilePicker) { try { const [h] = await showOpenFilePicker({ types: [{ description: 'KapiPlanner', accept: { 'application/octet-stream': KP.io.accept.split(',') } }] }); const f = await h.getFile(); if (/\.kapiplanner$/i.test(f.name)) APP.handle = h; await KP.io.openFile(f); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+  if (window.showOpenFilePicker) { try { const [h] = await showOpenFilePicker({ types: [{ description: 'CappyPlanner', accept: { 'application/octet-stream': KP.io.accept.split(',') } }] }); const f = await h.getFile(); if (/\.(?:cappy|kapi)planner$/i.test(f.name)) APP.handle = h; await KP.io.openFile(f); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
   const i = document.createElement('input'); i.type = 'file'; i.accept = KP.io.accept; i.onchange = () => { if (i.files[0]) KP.io.openFile(i.files[0]); }; i.click();
 };
 let saveT = 0;

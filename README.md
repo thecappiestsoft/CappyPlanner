@@ -1,12 +1,12 @@
-# 🦫 KapiPlanner
+# 🦫 CappyPlanner
 
-🌐 **Opis, zrzuty ekranu i wskazówki dla nauczycieli:** [KapiPlanner na CappySoft.pl](https://cappysoft.pl/2026/12/18/kapiplanner/)
+🌐 **Opis, zrzuty ekranu i wskazówki dla nauczycieli:** [CappyPlanner na CappySoft.pl](https://cappysoft.pl/2026/12/18/kapiplanner/)
 
 **Harmonogram Gantta połączony z tablicą Kanban, działający w przeglądarce.** Projekt planujesz na osi czasu: kto, co i do kiedy robi, oraz co musi poczekać na co. Postęp śledzisz na tablicy z kolumnami „Do zrobienia → W toku → Gotowe”. To samo zadanie widać w obu miejscach, więc przeniesienie karty do „Gotowe” od razu zmienia wykres.
 
 Program jest pomyślany dla uczniów i nauczycieli: projekty grupowe, wycieczki, plany nauki, koła zainteresowań. Działa bez instalacji i bez internetu, a pliki zostają na Twoim komputerze.
 
-👉 **Uruchom:** otwórz `index.html` albo jednoplikową wersję `dist/KapiPlanner.html`.
+👉 **Uruchom:** otwórz `index.html` albo jednoplikową wersję `dist/CappyPlanner.html`.
 
 ---
 
@@ -40,11 +40,11 @@ Program jest pomyślany dla uczniów i nauczycieli: projekty grupowe, wycieczki,
 ### 🙂 Kim jestem (bez kont)
 - Imię i kolor wybierasz z zespołu albo wpisujesz. Zapisują się **tylko w tej przeglądarce**: nie ma kont, haseł ani serwera.
 - **⭐ Moje** filtruje Twoje zadania, a panel projektu pokazuje „📌 Moje zadania” na najbliższy tydzień.
-- **💬 Komentarze** do zadań z podpisem autora i informacja „ostatnio zmienił(a)”. Zapisują się w pliku projektu, więc działają też przy przesyłaniu sobie pliku `.KapiPlanner`.
+- **💬 Komentarze** do zadań z podpisem autora i informacja „ostatnio zmienił(a)”. Zapisują się w pliku projektu, więc działają też przy przesyłaniu sobie pliku `.CappyPlanner`.
 
 ### 👥 Wspólna praca na żywo (bez przechowywania danych)
 - **👥 Razem → Utwórz pokój** tworzy link. Kto go otworzy, widzi projekt i każdą zmianę na bieżąco: na wykresie, w Kanbanie i w kalendarzu. Widać też, kto jest w pokoju i które zadanie ma zaznaczone.
-- **Kod i QR**: w tym samym oknie jest kod QR z linkiem, a „Pokaż krótki kod” daje kod w rodzaju `K7MX-4QTR` do wpisania w 👥 Razem. Krótki kod działa, dopóki otwarta jest karta, która go pokazuje; link działa jak dawniej. Kto zna kod, może edytować projekt, więc po zebraniu grupy można go wyłączyć. Kod podaje link przez zaszyfrowany pokój [KapiRoom](https://github.com/thecappiestsoft/KapiRoom) (`js/kapi-room.js`, kopia modułu, nie zmieniać tutaj).
+- **Kod i QR**: w tym samym oknie jest kod QR z linkiem, a „Pokaż krótki kod” daje kod w rodzaju `K7MX-4QTR` do wpisania w 👥 Razem. Krótki kod działa, dopóki otwarta jest karta, która go pokazuje; link działa jak dawniej. Kto zna kod, może edytować projekt, więc po zebraniu grupy można go wyłączyć. Kod podaje link przez zaszyfrowany pokój [CappyRoom](https://github.com/thecappiestsoft/CappyRoom) (`js/kapi-room.js`, kopia modułu, nie zmieniać tutaj).
 - **Nic nie jest przechowywane na serwerze.** Program działa jako zwykła strona (np. GitHub Pages):
   - Dane idą **bezpośrednio między przeglądarkami** (WebRTC) i są szyfrowane (AES-GCM) kluczem z części linku po `#`, której przeglądarka nigdy nie wysyła do serwera.
   - Do zestawienia połączenia służą publiczne brokery MQTT przez szyfrowany WebSocket (`broker.emqx.io`, `broker.hivemq.com`). Dostają wyłącznie zaszyfrowane wiadomości, bez zatrzymywania (QoS 0, bez `retain`).
@@ -59,12 +59,12 @@ Program jest pomyślany dla uczniów i nauczycieli: projekty grupowe, wycieczki,
 
 | Rodzaj | Formaty |
 |---|---|
-| Projekt | **`.KapiPlanner`** (JSON) z autozapisem w przeglądarce i listą ostatnich projektów |
+| Projekt | **`.CappyPlanner`** (JSON) z autozapisem w przeglądarce i listą ostatnich projektów |
 | Obrazy | PNG, JPG, SVG: harmonogram, tablica Kanban albo oba |
 | Dokumenty | PDF, **Word** (raport: postęp, wykres, tabela, listy kontrolne), **PowerPoint** (podsumowanie, harmonogram, Kanban, zadania osób), raport HTML, Markdown |
 | Arkusze i dane | **Excel** (arkusz zadań i kolorowy wykres Gantta zbudowany z komórek), CSV, **iCalendar `.ics`** (terminy do Kalendarza Google, Outlooka, telefonu) |
 | Inne programy | **MS Project / ProjectLibre** (XML MSPDI), **GanttProject** (`.gan`) |
-| Import | `.KapiPlanner`, **Trello** (JSON z tablicy), MS Project / ProjectLibre (XML), GanttProject, CSV |
+| Import | `.CappyPlanner`, **Trello** (JSON z tablicy), MS Project / ProjectLibre (XML), GanttProject, CSV |
 
 **🖨️ Druk** (Ctrl+P): harmonogram, Kanban albo oba, na papierze A4, A3 lub Letter, poziomo albo pionowo, opcjonalnie z tabelą zadań. Tryb **🖤 oszczędzania tuszu** rysuje paski tylko obramowaniem, bez kolorowych teł, i jest widoczny w podglądzie przed drukiem.
 
@@ -103,13 +103,13 @@ Adres `index.html?template=trip&view=kanban&lang=en&dark=1` otwiera wybrany przy
 
 Czysty JavaScript bez bibliotek i bez kroku budowania.
 
-- `js/kapi-office.js`: wspólny moduł KapiOffice (DOCX, PDF, PPTX, XLSX, ZIP, BMP, druk); nie zmieniać w aplikacji
+- `js/kapi-office.js`: wspólny moduł CappyOffice (DOCX, PDF, PPTX, XLSX, ZIP, BMP, druk); nie zmieniać w aplikacji
 - `js/util.js`: tekst, pobieranie
 - `js/model.js`: daty jako numery dni, dni robocze i święta, zadania, grupy, harmonogram zależności, ścieżka krytyczna, historia
 - `js/templates.js`: przykłady (daty liczone od najbliższego poniedziałku)
 - `js/gantt.js`: wykres Gantta: oś czasu, paski, strzałki zależności, eksport SVG
 - `js/views.js`: widoki Gantt, Kanban i Kalendarz, przeciąganie myszą
-- `js/office.js`: podłączenie KapiOffice do aplikacji
+- `js/office.js`: podłączenie CappyOffice do aplikacji
 - `js/io.js`: eksporty, importy, druk
 - `js/collab.js`: „kim jestem”, wersje zmian (LWW), szyfrowanie, minimalny klient MQTT przez WebSocket, WebRTC, uczestnicy
 - `js/ui.js`: menu, panel zadania i projektu, okna (także „Kim jestem” i „Wspólna praca”), klawiatura
@@ -123,7 +123,7 @@ Czysty JavaScript bez bibliotek i bez kroku budowania.
   - druk czarno-biały, wszystkie eksporty, importy (CSV, MS Project, GanttProject, Trello), LibreOffice,
   - „kim jestem”, komentarze, wspólna praca dwóch przeglądarek (WebRTC i tryb przekaźnika, jednoczesne zmiany, cofanie, powrót po odświeżeniu) z lokalnym brokerem `tools/mqtt_broker.py`
 - `tools/safe-test.js` (`node tools/safe-test.js`, Chrome albo Edge): dane z pliku, importu, pamięci przeglądarki, adresu i od współpracujących osób nie mogą stać się kodem
-- `tools/bundle.js`: wersja w jednym pliku `dist/KapiPlanner.html`
+- `tools/bundle.js`: wersja w jednym pliku `dist/CappyPlanner.html`
 
 ```
 pip install playwright pypdf python-docx python-pptx openpyxl

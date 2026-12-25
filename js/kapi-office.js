@@ -1,9 +1,9 @@
-/* KapiOffice 1.0.1 · wspólny eksport aplikacji Kapi: DOCX, PDF, PPTX, XLSX, ZIP, BMP i druk. Bez zależności, działa offline i z file://.
-   https://github.com/thecappiestsoft/KapiOffice · licencja MIT · © 2026 CappySoft.pl
-   Ten plik jest kopią modułu. Nie zmieniaj go w aplikacji: popraw KapiOffice i podmień kopię przez tools/podmien.js.
+/* CappyOffice 1.0.1 · wspólny eksport aplikacji Kapi: DOCX, PDF, PPTX, XLSX, ZIP, BMP i druk. Bez zależności, działa offline i z file://.
+   https://github.com/thecappiestsoft/CappyOffice · licencja MIT · © 2026 CappySoft.pl
+   Ten plik jest kopią modułu. Nie zmieniaj go w aplikacji: popraw CappyOffice i podmień kopię przez tools/podmien.js.
 
-   const office = KapiOffice.create({ app: 'KapiPlanner', lang: () => 'pl' });   // docx, pdf, pptx, xlsx, print, svgToCanvas, …
-   const { makeZip, readZip } = KapiOffice.zip; */
+   const office = CappyOffice.create({ app: 'CappyPlanner', lang: () => 'pl' });   // docx, pdf, pptx, xlsx, print, svgToCanvas, …
+   const { makeZip, readZip } = CappyOffice.zip; */
 'use strict';
 (function (root) {
 const VERSION = '1.0.1';
@@ -228,7 +228,7 @@ O.print = (title, svgs, o = {}) => {
 return O;
 }
 
-const KapiOffice = { VERSION, create, colName, zip: { crc32, makeZip, readZip, inflateRaw, deflateRaw, zlibDeflate, b64, unb64, u8 } };
-root.KapiOffice = KapiOffice;
-if (typeof module === 'object' && module.exports) module.exports = KapiOffice;
+const CappyOffice = { VERSION, create, colName, zip: { crc32, makeZip, readZip, inflateRaw, deflateRaw, zlibDeflate, b64, unb64, u8 } };
+root.CappyOffice = CappyOffice;
+if (typeof module === 'object' && module.exports) module.exports = CappyOffice;
 })(typeof window === 'object' ? window : globalThis);

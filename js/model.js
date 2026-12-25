@@ -1,8 +1,8 @@
-/* KapiPlanner · model: daty i dni robocze, święta, zadania, zależności, harmonogram, ścieżka krytyczna, historia */
+/* CappyPlanner · model: daty i dni robocze, święta, zadania, zależności, harmonogram, ścieżka krytyczna, historia */
 'use strict';
 (function () {
 const { t, uid, deep, plain, isObj, text, oneOf, safeId, color, uniqueIds } = KP;
-KP.FORMAT = 'KapiPlanner'; KP.VERSION = 1; KP.EXT = '.KapiPlanner';
+KP.FORMAT = 'KapiPlanner'; KP.VERSION = 1; KP.EXT = '.CappyPlanner';
 
 /* ---------- daty (numer dnia od 1970-01-01, UTC) ---------- */
 const DAY = 86400000;
@@ -142,7 +142,7 @@ const CL = KP.clean = {
 };
 const items = (L, f) => uniqueIds((Array.isArray(L) ? L : []).map(f).filter(Boolean));
 KP.normalize = P => {
-  if (!P || P.format !== KP.FORMAT || !Array.isArray(P.tasks)) throw new Error(t('To nie jest plik KapiPlanner.', 'This is not a KapiPlanner file.'));
+  if (!P || P.format !== KP.FORMAT || !Array.isArray(P.tasks)) throw new Error(t('To nie jest plik CappyPlanner.', 'This is not a CappyPlanner file.'));
   const d = KP.newProject(); const keep = { title: d.title, start: d.start, workdays: d.workdays, holidays: d.holidays }, own = d.columns; const src = plain(P);
   P = Object.assign(d, src, keep, CL.m(src), { format: KP.FORMAT, version: +src.version || KP.VERSION });
   const v = isObj(src.view) ? src.view : {}; v.tab = oneOf(v.tab, ['gantt', 'kanban', 'cal'], 'gantt'); v.zoom = oneOf(v.zoom, ['day', 'week', 'month'], 'day'); v.crit = !!v.crit; flags(v, 'narrow');
