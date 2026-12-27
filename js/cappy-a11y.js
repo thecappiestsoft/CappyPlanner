@@ -69,6 +69,8 @@ const mem = e => { if (!(e instanceof Element) || e === document.body) return; c
 const wroc = o => { const e = o && (o.el.isConnected && seen(o.el) ? o.el : o.key && ($$(o.key)[Math.max(0, o.n)] || $$(o.key)[0])); return e && !e.disabled && seen(e) ? e : null; };
 addEventListener('keydown', () => { kbd = true; }, true); addEventListener('pointerdown', e => { kbd = false; const p = pole(); if (p && p.contains(e.target) && !e.target.closest('button, input, textarea, select, a')) { ost = p.id; setTimeout(() => { if (document.activeElement === document.body) p.focus({ preventScroll: true }); }); } }, true);
 document.addEventListener('focusin', e => mem(e.target)); for (const n of ['keyup', 'input']) document.addEventListener(n, e => { if (last && e.target === last.el) mem(e.target); });
+// wyjście z pola bez nowego celu (np. Enter zatwierdza nazwę): dalej działają klawisze mapy albo planu
+document.addEventListener('focusout', e => { const t = e.target; if (!e.relatedTarget && t.matches('input, textarea, select')) setTimeout(() => { if (t.isConnected && lost() && last && last.el === t && !document.querySelector('.modal-wrap .modal')) { last = null; ost = pole().id; } }); });
 const lost = () => document.activeElement === document.body || !document.activeElement;
 function refocus() {
   const m = document.querySelector('.modal-wrap .modal'), mn = document.querySelector('.menu'), app = document.getElementById('app');
@@ -99,6 +101,7 @@ addEventListener('keydown', e => {
   if (m) { if (e.key === 'Tab') { const f = $$(FOC, m).filter(seen); if (!f.length) { e.preventDefault(); return; } const a = f[0], b = f[f.length - 1]; if (e.shiftKey && (t === a || t === m)) { e.preventDefault(); b.focus(); } else if (!e.shiftKey && t === b) { e.preventDefault(); a.focus(); } } return; }
   if (e.ctrlKey || e.metaKey || e.altKey || /^F\d+$/.test(e.key) || t.closest('input, textarea, select')) return;
   if (wPolu(t)) { if (e.key === 'Escape') { esc = true; return; } if (e.key === 'Tab' && esc) { esc = false; e.stopImmediatePropagation(); if (t === document.body) { e.preventDefault(); pole().focus(); } return; } if (e.key !== 'Shift') esc = false; return; }
+  if (/^(Delete|Backspace|Escape)$/.test(e.key) || NS.ui.presenting && /^(Arrow|Page|Home|End)/.test(e.key)) return; // usuwanie zaznaczenia i sterowanie prezentacją działają też z przycisku
   if (/^Arrow(Down|Up)$/.test(e.key) && t.matches('.tb-menu')) { e.preventDefault(); t.click(); }
   e.stopImmediatePropagation();
 }, true);
