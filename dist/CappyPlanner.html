@@ -3513,7 +3513,7 @@ const wroc = o => { const e = o && (o.el.isConnected && seen(o.el) ? o.el : o.ke
 addEventListener('keydown', () => { kbd = true; }, true); addEventListener('pointerdown', e => { kbd = false; const p = pole(); if (p && p.contains(e.target) && !e.target.closest('button, input, textarea, select, a')) { ost = p.id; setTimeout(() => { if (document.activeElement === document.body) p.focus({ preventScroll: true }); }); } }, true);
 document.addEventListener('focusin', e => mem(e.target)); for (const n of ['keyup', 'input']) document.addEventListener(n, e => { if (last && e.target === last.el) mem(e.target); });
 // wyjście z pola bez nowego celu (np. Enter zatwierdza nazwę): dalej działają klawisze mapy albo planu
-document.addEventListener('focusout', e => { const t = e.target; if (!e.relatedTarget && t.matches('input, textarea, select')) setTimeout(() => { if (t.isConnected && lost() && last && last.el === t && !document.querySelector('.modal-wrap .modal')) { last = null; ost = pole().id; } }); });
+let wyszedl = null; document.addEventListener('focusout', e => { const t = e.target; if (!e.relatedTarget && t.isConnected && t.matches('input, textarea, select') && !document.querySelector('.modal-wrap .modal')) { wyszedl = t; setTimeout(() => { if (wyszedl === t && lost()) { if (last && last.el === t) last = null; ost = pole().id; } }); } }); document.addEventListener('focusin', () => { wyszedl = null; });
 const lost = () => document.activeElement === document.body || !document.activeElement;
 function refocus() {
   const m = document.querySelector('.modal-wrap .modal'), mn = document.querySelector('.menu'), app = document.getElementById('app');
@@ -3521,6 +3521,7 @@ function refocus() {
   if (mn && mn !== menu) { if (!menu) menuOp = last; menu = mn; $$('.m-it', mn).forEach(b => { b.tabIndex = -1; }); if (kbd) { const f = mn.querySelector('.m-it:not([disabled])'); if (f) f.focus(); } } else if (!mn && menu) { menu = null; if (!m && lost()) { const e = wroc(menuOp) || pole(); if (e) e.focus({ preventScroll: true }); } if (m && !opener) opener = menuOp; }
   if (m && m !== okno) { if (!okno && !opener) opener = last; okno = m; if (!m.contains(document.activeElement)) { m.tabIndex = -1; m.focus({ preventScroll: true }); } return; }
   if (!m && okno) { okno = null; const o = opener; opener = null; if (lost()) { const e = wroc(o) || (kbd ? pole().parentElement : pole()); if (e) e.focus({ preventScroll: true }); } return; }
+  if (wyszedl && last && last.el === wyszedl && lost()) { last = null; ost = pole().id; }
   if (kbd && last && !last.el.isConnected && lost()) { const e = wroc(last); if (e) { const s = last.s; e.focus({ preventScroll: true }); if (s && e.setSelectionRange) try { e.setSelectionRange(...s); } catch (x) { /* pole bez zaznaczenia */ } } else if (m) m.focus({ preventScroll: true }); else pole().focus({ preventScroll: true }); }
 }
 let q = 0; const mo = new MutationObserver(l => { if (q || l.every(m => m.target.nodeType === 1 && m.target.closest('#a11y-polite, #a11y-alert, #world, #over, #gTip'))) return; q = 1; queueMicrotask(() => { q = 0; try { fix(); refocus(); } catch (e) { console.warn('cappy-a11y', e); } mo.takeRecords(); }); });
