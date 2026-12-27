@@ -1170,7 +1170,7 @@ KP.render = () => {
   if (V.sel && !KP.task(V.sel)) V.sel = null;
   const tab = view().tab || 'gantt'; $$('.vt').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
   $('#main').dataset.tab = tab;
-  if (tab === 'kanban') renderKanban(); else if (tab === 'cal') renderCal(); else renderGantt();
+  if (tab === 'kanban') renderKanban(); else if (tab === 'cal') renderCal(); else { slowami(''); renderGantt(); }
   KP.ui && KP.ui.afterRender();
 };
 V.select = (id, keepScroll) => { V.sel = id; V.selDep = null; KP.render(); if (id && !keepScroll) V.reveal(id); };
@@ -1234,6 +1234,9 @@ function ganttUp() {
 const markRow = () => $$('.g-row').forEach(r => r.classList.toggle('sel', r.dataset.id === V.sel));
 
 /* ======================= KANBAN ======================= */
+/* cały widok słowami dla czytnika ekranu: poza polem planu, więc można go czytać wiersz po wierszu */
+function slowami(html) { let e = $('#widokSlowami'); if (!html) { if (e) e.remove(); return; } if (!e) { e = document.createElement('section'); e.id = 'widokSlowami'; e.className = 'sr-only'; $('#main').after(e); } e.setAttribute('aria-label', t('Widok słowami', 'The view in words')); if (e._h !== html) { e._h = html; e.innerHTML = html; } }
+const opisZad = (x, c, today, done) => `${esc(x.name)}: ${x.ms || c.s === c.e ? KP.fmtD(c.s) : KP.fmtD(c.s) + ' – ' + KP.fmtD(c.e)}, ${Math.round(c.progress || 0)}%${(x.who || []).map(KP.person).filter(Boolean).map(p => ', ' + esc(p.name)).join('')}${!done && c.e < today && c.progress < 100 ? ', ' + t('po terminie', 'overdue') : ''}`;
 function renderKanban() {
   const el = $('#viewKanban'); const C = KP.calc(); const today = KP.todayN();
   const leaves = KP.P.tasks.filter(x => !KP.isGroup(x) && match(x));
@@ -1242,6 +1245,7 @@ function renderKanban() {
     const over = col.wip && cards.length > col.wip;
     return `<div class="kb-col${over ? ' over' : ''}" data-col="${esc(col.id)}" style="--cc:${color(col.color, '#64748b')}"><div class="kb-h"><span class="kb-dot"></span><b class="kb-name" title="${t('Kliknij dwukrotnie, aby zmienić nazwę', 'Double-click to rename')}">${esc(col.name)}</b><span class="kb-cnt">${cards.length}${col.wip ? ' / ' + (+col.wip || 0) : ''}</span>${col.done ? '<span class="kb-done" title="' + t('Zadania tutaj mają 100%', 'Tasks here are 100%') + '">✔</span>' : ''}<button class="ib sm" data-colmenu="${esc(col.id)}">⋯</button></div>
 <div class="kb-list" data-list="${esc(col.id)}">${cards.map(tk => card(tk, C.get(tk.id), today, col)).join('')}</div><button class="kb-add" data-addto="${esc(col.id)}">＋ ${t('Dodaj kartę', 'Add card')}</button></div>`; }).join('')}<button class="kb-newcol" data-newcol="1">＋ ${t('Kolumna', 'Column')}</button></div>`;
+  slowami(`<h2>${t('Tablica Kanban', 'Kanban board')}</h2>` + KP.P.columns.map(col => { const cs = leaves.filter(x => x.col === col.id); return `<h3>${esc(col.name)} (${cs.length}${col.wip ? ' / ' + (+col.wip || 0) : ''})</h3>${cs.length ? `<ul>${cs.map(x => `<li>${opisZad(x, C.get(x.id), today, col.done)}</li>`).join('')}</ul>` : `<p>${t('Brak zadań.', 'No tasks.')}</p>`}`; }).join(''));
 }
 function card(tk, c, today, col) {
   const late = c.e < today && !col.done && c.progress < 100; const soon = !late && !col.done && c.e - today <= 2;
@@ -1282,6 +1286,8 @@ function renderCal() {
     cells += `<div class="cal-d${out ? ' out' : ''}${we ? ' we' : ''}${d === today ? ' today' : ''}"><div class="cal-n">${dd}${hol ? `<span class="cal-hol" title="${esc(hol)}">${esc(hol)}</span>` : ''}</div>${list.slice(0, 4).map(x => { const c = C.get(x.id); const st = c.s === d || KP.dow(d) === 0; return `<div class="cal-t${V.sel === x.id ? ' sel' : ''}${c.e === d ? ' end' : ''}${st ? ' st' : ''}" data-id="${esc(x.id)}" style="--tc:${KP.colorOf(x)}" title="${esc(x.name)} · ${KP.fmtD(c.s)}–${KP.fmtD(c.e)}">${st ? (x.ms ? '◆ ' : '') + esc(x.name) : '&nbsp;'}</div>`; }).join('')}${list.length > 4 ? `<div class="cal-more">+${list.length - 4}</div>` : ''}</div>`;
   }
   el.innerHTML = `<div class="cal"><div class="cal-top"><button class="btn sm" data-cal="-1">◀</button><b>${KP.MONF()[m]} ${y}</b><button class="btn sm" data-cal="1">▶</button><button class="btn sm" data-cal="0">${t('Dziś', 'Today')}</button></div><div class="cal-g">${KP.DOWS().map(x => `<div class="cal-h">${x}</div>`).join('')}${cells}</div></div>`;
+  const dni = []; for (let d = first; KP.ymd(d)[1] === m; d++) { const hol = KP.holidayName(d), zad = leaves.filter(x => { const c = C.get(x.id); return c.s === d || (c.s < d && c.e >= d && d === first); }); if (hol || zad.length) dni.push(`<h3>${KP.fmtD(d)}${hol ? ', ' + esc(hol) : ''}</h3>${zad.length ? `<ul>${zad.map(x => `<li>${opisZad(x, C.get(x.id), today, false)}</li>`).join('')}</ul>` : ''}`); }
+  slowami(`<h2>${t('Kalendarz', 'Calendar')}: ${KP.MONF()[m]} ${y}</h2>${dni.join('') || `<p>${t('W tym miesiącu nic się nie zaczyna.', 'Nothing starts this month.')}</p>`}`);
 }
 
 /* ======================= zdarzenia ======================= */
@@ -3507,7 +3513,7 @@ const wroc = o => { const e = o && (o.el.isConnected && seen(o.el) ? o.el : o.ke
 addEventListener('keydown', () => { kbd = true; }, true); addEventListener('pointerdown', e => { kbd = false; const p = pole(); if (p && p.contains(e.target) && !e.target.closest('button, input, textarea, select, a')) { ost = p.id; setTimeout(() => { if (document.activeElement === document.body) p.focus({ preventScroll: true }); }); } }, true);
 document.addEventListener('focusin', e => mem(e.target)); for (const n of ['keyup', 'input']) document.addEventListener(n, e => { if (last && e.target === last.el) mem(e.target); });
 // wyjście z pola bez nowego celu (np. Enter zatwierdza nazwę): dalej działają klawisze mapy albo planu
-document.addEventListener('focusout', e => { const t = e.target; if (!e.relatedTarget && t.matches('input, textarea, select')) setTimeout(() => { if (t.isConnected && lost() && last && last.el === t && !document.querySelector('.modal-wrap .modal')) { last = null; ost = pole().id; } }); });
+let wyszedl = null; document.addEventListener('focusout', e => { const t = e.target; if (!e.relatedTarget && t.isConnected && t.matches('input, textarea, select') && !document.querySelector('.modal-wrap .modal')) { wyszedl = t; setTimeout(() => { if (wyszedl === t && lost()) { if (last && last.el === t) last = null; ost = pole().id; } }); } }); document.addEventListener('focusin', () => { wyszedl = null; });
 const lost = () => document.activeElement === document.body || !document.activeElement;
 function refocus() {
   const m = document.querySelector('.modal-wrap .modal'), mn = document.querySelector('.menu'), app = document.getElementById('app');
@@ -3515,6 +3521,7 @@ function refocus() {
   if (mn && mn !== menu) { if (!menu) menuOp = last; menu = mn; $$('.m-it', mn).forEach(b => { b.tabIndex = -1; }); if (kbd) { const f = mn.querySelector('.m-it:not([disabled])'); if (f) f.focus(); } } else if (!mn && menu) { menu = null; if (!m && lost()) { const e = wroc(menuOp) || pole(); if (e) e.focus({ preventScroll: true }); } if (m && !opener) opener = menuOp; }
   if (m && m !== okno) { if (!okno && !opener) opener = last; okno = m; if (!m.contains(document.activeElement)) { m.tabIndex = -1; m.focus({ preventScroll: true }); } return; }
   if (!m && okno) { okno = null; const o = opener; opener = null; if (lost()) { const e = wroc(o) || (kbd ? pole().parentElement : pole()); if (e) e.focus({ preventScroll: true }); } return; }
+  if (wyszedl && last && last.el === wyszedl && lost()) { last = null; ost = pole().id; }
   if (kbd && last && !last.el.isConnected && lost()) { const e = wroc(last); if (e) { const s = last.s; e.focus({ preventScroll: true }); if (s && e.setSelectionRange) try { e.setSelectionRange(...s); } catch (x) { /* pole bez zaznaczenia */ } } else if (m) m.focus({ preventScroll: true }); else pole().focus({ preventScroll: true }); }
 }
 let q = 0; const mo = new MutationObserver(l => { if (q || l.every(m => m.target.nodeType === 1 && m.target.closest('#a11y-polite, #a11y-alert, #world, #over, #gTip'))) return; q = 1; queueMicrotask(() => { q = 0; try { fix(); refocus(); } catch (e) { console.warn('cappy-a11y', e); } mo.takeRecords(); }); });
