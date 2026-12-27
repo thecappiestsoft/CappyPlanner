@@ -21,6 +21,7 @@ Błędy WCAG w axe przed i po poprawkach: 484 → 0. Liczone łącznie na wszyst
 - [x] Okna mają nazwę, zatrzymują w sobie fokus i oddają go po zamknięciu (2.4.3, 4.1.2)
 - [x] Komunikaty są ogłaszane (4.1.3)
 - [x] Animacje wyłącza ustawienie systemu „ogranicz ruch” (2.3.3)
+- [x] Cały kalendarz i tablica Kanban są też dostępne jako tekst dla czytnika (1.1.1, 1.3.1)
 
 ## Do zrobienia
 
@@ -29,7 +30,6 @@ Błędy WCAG w axe przed i po poprawkach: 484 → 0. Liczone łącznie na wszyst
 ## Znane ograniczenia
 
 - Wykres Gantta jest rysunkiem. Te same daty są w tabeli obok i w ogłoszeniach.
-- W kalendarzu i na tablicy Kanban czytnik słyszy zaznaczone zadanie, ale nie cały układ naraz.
 - Wspólna praca na żywo nie była sprawdzana z czytnikiem ekranu.
 
 ## Zgłaszanie problemów
